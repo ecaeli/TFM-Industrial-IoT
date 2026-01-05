@@ -27,6 +27,9 @@ build
 tools/coffee-manager/build/
 tools/coffee-manager/coffee.jar
 COOJA.testlog
+# Basura de Windows / WSL
+*Zone.Identifier
+*.lnk
 
 # do not ignore images in documentation
 !tools/readthedocs/**/*.png
