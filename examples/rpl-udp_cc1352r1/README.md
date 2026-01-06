@@ -50,4 +50,5 @@ Al arrancar los nodos, la salida por consola muestra:
 
 ## Ejemplo de salida por consola
 
-La siguiente figura muestra un ejemplo de la salida por consola del nodo servidor, donde se observa la inicialización de la pila de red, la formación del DAG RPL y el intercambio de mensajes UDP con los nodos cliente.
+La siguiente figura muestra un ejemplo de la salida por consola del nodo servidor, donde se observa la inicialización de la pila de red, la formación del DAG RPL y el intercambio de mensajes UDP con los nodos cliente. Además, de la interacción con la shell de contiki.
+![Consola Putty ejemplo RPL/UDP](images/consolaputty_rpludpejemplo.png)
