@@ -1,25 +1,53 @@
-# rpl-udp
+# RPL - UDP
 
-A simple RPL network with UDP communication. This is a self-contained example:
-it includes a DAG root (`udp-server.c`) and DAG nodes (`udp-clients.c`).
-This example runs without a border router -- this is a stand-alone RPL network.
+Este repositorio documenta el uso y despliegue del ejemplo **rpl-udp** de Contiki-NG, adaptado y probado en hardware real con las placas **TI LaunchPad CC1352R1** y ** TI LaunchPad SensorTag**.
 
-The DAG root also acts as UDP server. The DAG nodes are UDP client. The clients
-send a UDP request periodically, that simply includes a counter as payload.
-When receiving a request, The server sends a response with the same counter
-back to the originator.
+El objetivo principal es demostrar el funcionamiento de una red **RPL** autónoma con comunicación **UDP**, sin necesidad de un *border router*, por lo que toda la comunicación se realiza dentro de la red RPL local.
 
-The `.csc` files show example networks in the Cooja simulator, for sky motes and
-for cooja motes.
+---
 
-For this example a "renode" make target is available, to run a 3 node
-emulation in the Renode framework. For further instructions on installing and
-using Renode please refer to [the documentation][1].
+## Descripción del ejemplo
 
-[1]: https://docs.contiki-ng.org/en/develop/doc/tutorials/Running-Contiki-NG-in-Renode.html
+El ejemplo **rpl-udp** implementa una red RPL sencilla, en la que un nodo actúa como raíz del DAG (*DODAG root*) y, al mismo tiempo, como servidor UDP (`udp-server.c`). El resto de nodos funcionan como clientes UDP (`udp-client.c`).
 
-The rpl-udp.robot is a Robot framework test for renode. To run that do:
+Los clientes envían periódicamente mensajes UDP al servidor, incluyendo un contador como carga útil (*payload*). Al recibir una petición, el servidor responde devolviendo el mismo contador al nodo cliente que originó la solicitud.
 
-    >make TARGET=cc2538dk
-    >renode-test rpl-udp.robot
+Esta topología permite observar:
 
+- La formación del DAG RPL.
+- El enrutamiento multisalto, soportado de forma nativa por RPL cuando la topología o la calidad del enlace lo requieren.
+- La comunicación UDP sobre IPv6 en redes IEEE 802.15.4.
+
+## Compilación y carga en hardware real
+
+Para compilar el ejemplo para la placa **LaunchPad CC1352R1**:
+
+    make TARGET=simplelink BOARD=launchpad/cc1352r1 udp-server
+
+Para los nodos cliente:
+
+    make TARGET=simplelink BOARD=launchpad/cc1352r1 udp-client
+    
+Una vez compilado, los binarios generados se cargan en la placa correspondiente utilizando herramientas de TI como UniFlash o Code Composer Studio (CCS).
+
+Se recomienda:
+
+- Cargar udp-server en un nodo que actuará como raíz RPL.
+- Cargar udp-client en uno o más nodos cliente.
+
+## Descripción del funcionamiento
+
+Al arrancar los nodos, la salida por consola muestra:
+
+1. Inicialización del sistema operativo Contiki-NG.
+2. Configuración de la interfaz IEEE 802.15.4.
+3. Arranque de la pila IPv6 y del protocolo RPL.
+4. Anuncio del nodo servidor como raíz del DAG.
+5. Asociación automática de los nodos cliente al DAG RPL.
+6. Envío periódico de mensajes UDP por parte de los clientes.
+7. Respuesta del servidor confirmando la correcta comunicación extremo a extremo.
+8. Este comportamiento puede verificarse observando la salida por consola mediante una herramienta de terminal serie como PuTTY.
+
+## Ejemplo de salida por consola
+
+La siguiente figura muestra un ejemplo de la salida por consola del nodo servidor, donde se observa la inicialización de la pila de red, la formación del DAG RPL y el intercambio de mensajes UDP con los nodos cliente.
