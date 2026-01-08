@@ -12,8 +12,14 @@ El proyecto utiliza dos aplicaciones base de la librería Erbium:
 ## Compilación y carga en hardware real
 Para el despliegue de la red se utilizaron dos microcontroladores de Texas Instruments con diferentes roles:
 
-- LPSTK-CC1352R (Servidor): Se eligió como servidor debido a que integra sensores ambientales en placa.
-- LAUNCHXL-CC1352R1 (Cliente): Se configuró como nodo cliente al no disponer de sensores integrados.
+- LPSTK-CC1352R (Servidor): Se eligió como servidor debido a que integra sensores ambientales en placa. En este nodo se integró el driver personalizado para dar soporte al sensor de temperatura. Para compilar el firmware específico se utiliza:
+
+      make TARGET=simplelink BOARD=sensortag/cc1352r1 coap-example-server
+  
+- LAUNCHXL-CC1352R1 (Cliente): Se configuró como nodo cliente al no disponer de sensores integrados. El comando de compilación es
+
+      make TARGET=simplelink BOARD=launchpad/cc1352r1 coap-example-client
+  
 
 Una vez compilado, los binarios generados se cargan en la placa correspondiente utilizando herramientas de TI como UniFlash o Code Composer Studio (CCS).
 
