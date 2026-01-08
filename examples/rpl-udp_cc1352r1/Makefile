@@ -4,9 +4,9 @@ all: $(CONTIKI_PROJECT)
 # Ruta absoluta a tu Contiki-NG
 CONTIKI=/home/elizabeth/contiki-ng_TFM
 
-# Plataforma y placa
+# Plataforma
 TARGET = simplelink
-BOARD = launchpad/cc1352r1
+#la placa se define manualmente desde la consola
 
 # Añadir la shell y el backend serial
 APPS += shell serial-shell
