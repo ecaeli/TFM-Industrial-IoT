@@ -26,7 +26,7 @@ Para compilar el ejemplo para la placa **LaunchPad CC1352R1**:
 
 Para los nodos cliente:
 
-    make TARGET=simplelink BOARD=launchpad/cc1352r1 udp-client
+    make TARGET=simplelink BOARD=sensortag/cc1352r1 udp-client
     
 Una vez compilado, los binarios generados se cargan en la placa correspondiente utilizando herramientas de TI como UniFlash o Code Composer Studio (CCS).
 
