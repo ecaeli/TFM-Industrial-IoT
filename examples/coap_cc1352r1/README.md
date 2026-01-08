@@ -37,4 +37,4 @@ El mayor obstáculo técnico fue la falta del driver nativo para el sensor de te
 
 ## Ejemplo de salida por consola
 Captura de consola UART: Proceso de arranque de contiki, reigstro de recursos en CoAP y respuesta exitosa del servidor con el valor crudo del sensor de temperatura tras consulta del nodo cliente usando el botón de la placa. 
-
+![Consola Putty ejemplo CoAP](images/coap.png)
