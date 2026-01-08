@@ -46,7 +46,7 @@
 #define LOG_CONF_LEVEL_RPL         LOG_LEVEL_WARN
 #define LOG_CONF_LEVEL_TCPIP       LOG_LEVEL_WARN
 #define LOG_CONF_LEVEL_COAP        LOG_LEVEL_INFO
-#define LOG_LEVEL_APP       LOG_LEVEL_INFO
+#define LOG_LEVEL_APP              LOG_LEVEL_INFO
 
 /* CoAP - Configuración de buffer */
 #define UIP_CONF_BUFFER_SIZE        1280
