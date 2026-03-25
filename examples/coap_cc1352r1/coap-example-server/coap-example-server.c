@@ -37,9 +37,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "contiki.h"
 #include "coap-engine.h"
+#include "net/netstack.h"
+#include "net/llsec/llsec802154.h"
 
 /* Button */
 #if PLATFORM_SUPPORTS_BUTTON_HAL
@@ -107,12 +108,11 @@ PROCESS_THREAD(er_example_server, ev, data)
   static struct etimer et;
 
   PROCESS_BEGIN();
-  /* 1. IDENTIFICACIÓN ÚNICA (Para saber que es el LPSTK) */
-  printf("\n******************************************\n");
-  printf("   INICIANDO NODO LPSTK - TFM SEGURIDAD   \n");
-  printf("   TX: DIO13 | Baud: 115200               \n");
-  printf("******************************************\n");
-  
+    if(llsec802154_enabled) {
+    LOG_INFO("Seguridad LLSEC habilitada: AES-128 CCM* nivel %d\n", LLSEC802154_CONF_SECURITY_LEVEL);
+    } else {
+      LOG_WARN("¡ATENCIÓN! El nodo está funcionando SIN SEGURIDAD\n");
+    }
 
   PROCESS_PAUSE();
 

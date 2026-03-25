@@ -1,12 +1,11 @@
 CONTIKI_PROJECT = coap-example-server
 all: $(CONTIKI_PROJECT)
 
-# Do not try to build on Sky because of code size limitation
+# 1. ACTIVA LA SEGURIDAD GLOBAL (Añade esta línea)
+MAKE_WITH_SECURITY = 1
+
 PLATFORMS_EXCLUDE = sky z1
-
-# Include CoAP resources
 MODULES_REL += ./resources
-
 CONTIKI=../../..
 
 # Include the CoAP implementation
