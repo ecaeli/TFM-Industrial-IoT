@@ -13,4 +13,17 @@
 /* Tamaño de buffer estándar para IPv6 */
 #define UIP_CONF_BUFFER_SIZE         1280
 
+/* --- Configuración Crítica de Radio y Canal --- */
+
+#undef IEEE802154_CONF_PANID
+#define IEEE802154_CONF_PANID 0xabcd
+
+/* Forzar el driver de 2.4 GHz (IEEE mode) */
+#undef NETSTACK_CONF_RADIO
+#define NETSTACK_CONF_RADIO ieee_mode_driver
+
+/* --- Configuración RPL --- */
+#undef RPL_CONF_WITH_STORING
+#define RPL_CONF_WITH_STORING 1
+
 #endif /* PROJECT_CONF_H_ */

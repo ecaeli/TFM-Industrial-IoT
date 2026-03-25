@@ -1,19 +1,17 @@
 CONTIKI_PROJECT = udp-client udp-server
 all: $(CONTIKI_PROJECT)
 
-# Ruta absoluta a tu Contiki-NG
 CONTIKI=/home/elizabeth/contiki-ng_TFM
 
-# Plataforma
-TARGET = simplelink
-#la placa se define manualmente desde la consola
+# Activar mDNS en el binario
+MODULES += os/services/mdns
 
-# Añadir la shell y el backend serial
+# FORZADO ABSOLUTO
+CFLAGS += -DIEEE802154_CONF_DEFAULT_CHANNEL=0
+CFLAGS += -DNETSTACK_CONF_RADIO=prop_mode_driver
+MAKE_NET_COMMON_IEEE802154 = 0
+
 APPS += shell serial-shell
-
-# MODIFICACIÓN CLAVE: Fuerza la inclusión del módulo en el enlazado
-# Esto asegura que los archivos .c del serial-shell se compilen y enlacen.
 MODULES += os/services/shell 
 
-# Incluir el Makefile principal de Contiki
 include $(CONTIKI)/Makefile.include
