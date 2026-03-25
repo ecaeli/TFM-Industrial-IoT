@@ -28,20 +28,40 @@
  *
  * This file is part of the Contiki operating system.
  */
-
-/**
- * \file
- *      Erbium (Er) example project configuration.
- * \author
- *      Matthias Kovatsch <kovatsch@inf.ethz.ch>
- */
-
 #ifndef PROJECT_CONF_H_
 #define PROJECT_CONF_H_
 
-#define LOG_LEVEL_APP LOG_LEVEL_DBG
+/* ================== 802.15.4 ================== */
+#undef IEEE802154_CONF_PANID
+#define IEEE802154_CONF_PANID 0xabcd
 
-/* Enable client-side support for COAP observe */
-#define COAP_OBSERVE_CLIENT            1
+#undef IEEE802154_CONF_DEFAULT_CHANNEL
+#define IEEE802154_CONF_DEFAULT_CHANNEL 0
+
+/* Esto cambia el driver de radio de Sub-1GHz*/
+#undef NETSTACK_CONF_RADIO
+#define NETSTACK_CONF_RADIO   prop_mode_driver
+
+/* Desactivar configuraciones de Sub-1GHz que puedan entrar en conflicto */
+#undef DOT_15_4G_CONF_FREQ_BAND_ID
+
+/* ================== RPL ================== */
+/* STORING MODE obligatorio */
+#undef RPL_CONF_WITH_STORING
+#define RPL_CONF_WITH_STORING 0
+
+/* ================== MAC / RDC ================== */
+#undef NETSTACK_CONF_MAC
+#define NETSTACK_CONF_MAC     csma_driver  
+
+#undef NETSTACK_CONF_RDC
+#define NETSTACK_CONF_RDC     nullrdc_driver
+
+/* ================== LOGS ================== */
+#define LOG_LEVEL_APP LOG_LEVEL_INFO
+#define SHELL_CONF_WITH_SERIAL_INPUT 1 //Habilita que la Shell lea lo que escribes en el teclado 
+
+/* ================== CoAP ================== */
+#define COAP_OBSERVE_CLIENT 1
 
 #endif /* PROJECT_CONF_H_ */

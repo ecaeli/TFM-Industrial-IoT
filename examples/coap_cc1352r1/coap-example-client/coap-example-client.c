@@ -35,7 +35,8 @@
  * \author
  *      Matthias Kovatsch <kovatsch@inf.ethz.ch>
  */
-
+#include "os/services/shell/shell.h" 
+#include "os/services/shell/serial-shell.h" 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -94,7 +95,7 @@ PROCESS_THREAD(er_example_client, ev, data)
 {
   static coap_endpoint_t server_ep;
   PROCESS_BEGIN();
-
+  serial_shell_init();
   static coap_message_t request[1];      /* This way the packet can be treated as pointer as usual. */
 
   coap_endpoint_parse(SERVER_EP, strlen(SERVER_EP), &server_ep);

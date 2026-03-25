@@ -73,12 +73,7 @@ PERIODIC_RESOURCE(res_temperature,
 static void
 res_get_handler(coap_message_t *request, coap_message_t *response, uint8_t *buffer, uint16_t preferred_size, int32_t *offset)
 {
-  /*
-   * For minimal complexity, request query and options should be ignored for GET on observable resources.
-   * Otherwise the requests must be stored with the observer list and passed by coap_notify_observers().
-   * This would be a TODO in the corresponding files in contiki/apps/erbium/!
-   */
-
+  
   /* Leer temperatura actualizada */
   int temperature = hdc_1000_sensor.value(0);
 
@@ -88,7 +83,8 @@ res_get_handler(coap_message_t *request, coap_message_t *response, uint8_t *buff
 
   if(accept == -1 || accept == TEXT_PLAIN) {
     coap_set_header_content_format(response, TEXT_PLAIN);
-    snprintf((char *)buffer, COAP_MAX_CHUNK_SIZE, "%d", temperature);
+    //snprintf((char *)buffer, COAP_MAX_CHUNK_SIZE, "%d", temperature); temperatura x 100
+    snprintf((char *)buffer, COAP_MAX_CHUNK_SIZE, "%d.%02d", (temperature/ 100), (temperature % 100));
 
     coap_set_payload(response, (uint8_t *)buffer, strlen((char *)buffer));
   } else if(accept == APPLICATION_JSON) {
@@ -107,10 +103,6 @@ res_get_handler(coap_message_t *request, coap_message_t *response, uint8_t *buff
   /* The coap_subscription_handler() will be called for observable resources by the coap_framework. */
 }
 
-/*
- * Additionally, a handler function named [resource name]_handler must be implemented for each PERIODIC_RESOURCE.
- * It will be called by the coap_manager process with the defined period.
- */
 static void
 res_periodic_handler()
 {
