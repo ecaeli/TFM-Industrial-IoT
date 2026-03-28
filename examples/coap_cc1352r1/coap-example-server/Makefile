@@ -1,11 +1,13 @@
 CONTIKI_PROJECT = coap-example-server
 all: $(CONTIKI_PROJECT)
 
-# 1. ACTIVA LA SEGURIDAD GLOBAL (Añade esta línea)
+# Seguridad global
 MAKE_WITH_SECURITY = 1
 
 PLATFORMS_EXCLUDE = sky z1
 MODULES_REL += ./resources
+MODULES += os/net/app-layer/coap
+MODULES += os/net/llsec
 CONTIKI=../../..
 
 # Include the CoAP implementation
