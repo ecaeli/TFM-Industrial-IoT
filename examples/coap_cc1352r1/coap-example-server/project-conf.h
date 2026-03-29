@@ -23,7 +23,7 @@
 #define NETSTACK_CONF_LLSEC               nonreplaying_6lo_web_driver
 
 // 3. Estrategia de seguridad adaptativa
-#define LLSEC802154_CONF_STRATEGY         adaptivesec_strategy
+#define LLSEC802154_CONF_STRATEGY         llsec802154_std_strategy
 
 // 4. Nivel 7: Cifrado (AES-128) + Autenticidad (MIC-8)
 #define LLSEC802154_CONF_SECURITY_LEVEL   7
