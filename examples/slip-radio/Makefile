@@ -1,3 +1,7 @@
+MAKE_WITH_SECURITY = 1
+MODULES += os/net/llsec
+MODULES += os/net/llsec/nonreplaying-6lo-web-driver
+
 CONTIKI_PROJECT=slip-radio
 all: $(CONTIKI_PROJECT)
 
