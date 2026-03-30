@@ -1,4 +1,3 @@
- 
 #ifndef PROJECT_CONF_H_
 #define PROJECT_CONF_H_
 
@@ -19,7 +18,7 @@
 #define NETSTACK_CONF_LLSEC               nonreplaying_6lo_web_driver
 #undef LLSEC802154_CONF_STRATEGY
 #define LLSEC802154_CONF_STRATEGY llsec802154_std_strategy
-#define LLSEC802154_CONF_SECURITY_LEVEL   7
+#define LLSEC802154_CONF_SECURITY_LEVEL   3
 
 /* Llave Maestra (Debe ser idéntica al nodo y al border router) */
 #define SHARED_MASTER_KEY { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, \

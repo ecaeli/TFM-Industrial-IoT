@@ -4,15 +4,14 @@ all: $(CONTIKI_PROJECT)
 # Seguridad global
 MAKE_WITH_SECURITY = 1
 
-PLATFORMS_EXCLUDE = sky z1
-
+# Módulos de la aplicación
 MODULES_REL += ./resources
 MODULES += os/net/app-layer/coap
+
+# Modulos de seguridad
 MODULES += os/net/llsec
+MODULES += os/net/llsec/nonreplaying-6lo-web-driver
+
+# Configuracion del sistema
 CONTIKI=../../..
-
-# Include the CoAP implementation
-include $(CONTIKI)/Makefile.dir-variables
-MODULES += $(CONTIKI_NG_APP_LAYER_DIR)/coap
-
 include $(CONTIKI)/Makefile.include

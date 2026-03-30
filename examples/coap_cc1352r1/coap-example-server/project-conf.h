@@ -24,8 +24,8 @@
 // 3. Estrategia de seguridad adaptativa
 #define LLSEC802154_CONF_STRATEGY         llsec802154_std_strategy
 
-// 4. Nivel 7: Cifrado (AES-128) + Autenticidad (MIC-8)
-#define LLSEC802154_CONF_SECURITY_LEVEL   7
+// 4. Solo Autenticación MIC-32 
+#define LLSEC802154_CONF_SECURITY_LEVEL   3
 
 // 5. Llave Maestra (Semilla inicial del QR para las pruebas)
 #define SHARED_MASTER_KEY { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, \
@@ -49,10 +49,9 @@ la seguridad LLSEC gestione los paquetes */
 
 
 /* ================== Network / CoAP ================== */
-/* Bajamos el buffer a 256. 1280 es mucho para la RAM del LPSTK y 
-   podría estar bloqueando el procesamiento de paquetes UDP */
+/* Ajustar el buffer a 512 RAM del LPSTK  */
 #undef UIP_CONF_BUFFER_SIZE
-#define UIP_CONF_BUFFER_SIZE 256
+#define UIP_CONF_BUFFER_SIZE 512
 
 /*  */
 #define UIP_CONF_UDP_CHECKSUMS 1
