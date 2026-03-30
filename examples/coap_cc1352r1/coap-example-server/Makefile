@@ -5,6 +5,7 @@ all: $(CONTIKI_PROJECT)
 MAKE_WITH_SECURITY = 1
 
 PLATFORMS_EXCLUDE = sky z1
+
 MODULES_REL += ./resources
 MODULES += os/net/app-layer/coap
 MODULES += os/net/llsec
