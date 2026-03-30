@@ -40,7 +40,7 @@
 #include "contiki.h"
 #include "coap-engine.h"
 #include "net/netstack.h"
-//#include "llsec802154.h"
+#include "llsec802154.h"
 
 /* Button */
 #if PLATFORM_SUPPORTS_BUTTON_HAL
@@ -108,11 +108,11 @@ PROCESS_THREAD(er_example_server, ev, data)
   static struct etimer et;
 
   PROCESS_BEGIN();
-  /*#if LLSEC802154_CONF_ENABLED
+  #if LLSEC802154_CONF_ENABLED
       LOG_INFO("Seguridad LLSEC habilitada: AES-128 CCM* nivel %d\n", LLSEC802154_CONF_SECURITY_LEVEL);
   #else
       LOG_WARN("¡ATENCIÓN! El nodo está funcionando SIN SEGURIDAD\n");
-  #endif*/
+  #endif
 
   PROCESS_PAUSE();
 
