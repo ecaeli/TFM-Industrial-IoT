@@ -2,7 +2,6 @@
 #define PROJECT_CONF_H_
 
 /* ================== 802.15.4 (Radio) ================== */
-/* Deben coincidir exactamente con el Border Router y el Client */
 #undef IEEE802154_CONF_PANID
 #define IEEE802154_CONF_PANID 0xabcd
 
