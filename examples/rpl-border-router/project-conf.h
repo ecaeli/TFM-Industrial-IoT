@@ -10,7 +10,7 @@
 #define LLSEC802154_CONF_ENABLED          1
 #define NETSTACK_CONF_LLSEC                nonreplaying_6lo_web_driver
 #define LLSEC802154_CONF_STRATEGY          llsec802154_std_strategy
-#define LLSEC802154_CONF_SECURITY_LEVEL    7
+#define LLSEC802154_CONF_SECURITY_LEVEL    3
 
 #define SHARED_MASTER_KEY { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, \
                             0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F }
@@ -26,7 +26,7 @@
 #define PACKETBUF_CONF_SIZE               128
 
 #undef RPL_CONF_WITH_STORING
-#define RPL_CONF_WITH_STORING             1
+#define RPL_CONF_WITH_STORING             0
 
 #define LOG_CONF_LEVEL_RPL                LOG_LEVEL_INFO
 #define LOG_CONF_LEVEL_TCPIP              LOG_LEVEL_INFO
