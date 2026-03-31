@@ -1,16 +1,15 @@
 CONTIKI_PROJECT = border-router
 all: $(CONTIKI_PROJECT)
-CONTIKI = ../..
 
-# Exclusión de plataformas no compatibles con este despliegue
-PLATFORMS_EXCLUDE = z1
+CONTIKI = ../..
 
 # Habilitación del soporte de seguridad IEEE 802.15.4 en la compilación
 MAKE_WITH_SECURITY = 1
 
-# Módulos de la capa de seguridad (LLSEC) para autenticación y cifrado
+# Módulos necesarios para el Border Router con Seguridad
+# Simplificamos los módulos para evitar conflictos de rutas
 MODULES += os/net/llsec
-MODULES += os/net/llsec/nonreplaying-6lo-web-driver
+MODULES += os/net/llsec/nonreplaying
 
 # Inclusión de las variables de directorio para localizar los servicios de red
 include $(CONTIKI)/Makefile.dir-variables
