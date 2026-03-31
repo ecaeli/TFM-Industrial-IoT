@@ -10,7 +10,7 @@ MODULES += os/net/app-layer/coap
 
 # Modulos de seguridad
 MODULES += os/net/llsec
-MODULES += os/net/llsec/nonreplaying-6lo-web-driver
+MODULES += os/net/llsec/nonreplaying
 
 # Configuracion del sistema
 CONTIKI=../../..

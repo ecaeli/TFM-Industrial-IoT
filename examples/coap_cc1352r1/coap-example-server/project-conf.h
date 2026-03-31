@@ -19,10 +19,17 @@
 #define LLSEC802154_CONF_ENABLED          1
 
 // 2. Driver para evitar ataques de Replay (Reutilización de paquetes)
-#define NETSTACK_CONF_LLSEC               nonreplaying_6lo_web_driver
+#undef NETSTACK_CONF_LLSEC
+#define NETSTACK_CONF_LLSEC nonreplaying_set_llsec_driver
+
+#undef NETSTACK_CONF_FRAMER
+#define NETSTACK_CONF_FRAMER framer_802154
+
+#undef FRAME802154_CONF_VERSION
+#define FRAME802154_CONF_VERSION          FRAME802154_IEEE802154_2006
 
 // 3. Estrategia de seguridad adaptativa
-#define LLSEC802154_CONF_STRATEGY         llsec802154_std_strategy
+#define LLSEC802154_CONF_STRATEGY         adaptive_strategy
 
 // 4. Solo Autenticación MIC-32 
 #define LLSEC802154_CONF_SECURITY_LEVEL   3
@@ -64,10 +71,18 @@ la seguridad LLSEC gestione los paquetes */
 #define PLATFORM_HAS_TEMPERATURE 1 
 
 /* ================== LOGS ================== */
-#define LOG_CONF_LEVEL_RPL    LOG_LEVEL_INFO
-#define LOG_CONF_LEVEL_TCPIP  LOG_LEVEL_INFO
-#define LOG_CONF_LEVEL_COAP   LOG_LEVEL_INFO
-#define LOG_LEVEL_APP         LOG_LEVEL_INFO
-#define LOG_CONF_LEVEL_6LOWPAN LOG_LEVEL_INFO
+#undef LOG_CONF_LEVEL_RPL
+#define LOG_CONF_LEVEL_RPL                LOG_LEVEL_DBG
+
+#undef LOG_CONF_LEVEL_TCPIP
+#define LOG_CONF_LEVEL_TCPIP              LOG_LEVEL_DBG
+
+#undef LOG_LEVEL_APP
+#define LOG_LEVEL_APP                     LOG_LEVEL_DBG
+
+#define LOG_CONF_LEVEL_LLSEC              LOG_LEVEL_DBG
+#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBG
+#define LOG_CONF_LEVEL_FRAMER             LOG_LEVEL_DBG
+#define LOG_CONF_LEVEL_6LOWPAN            LOG_LEVEL_DBG
 
 #endif /* PROJECT_CONF_H_ */
