@@ -1,6 +1,4 @@
-MAKE_WITH_SECURITY = 1
-MODULES += os/net/llsec
-MODULES += os/net/llsec/nonreplaying-6lo-web-driver
+MAKE_WITH_SECURITY = 0
 
 CONTIKI_PROJECT=slip-radio
 all: $(CONTIKI_PROJECT)
@@ -11,15 +9,14 @@ PLATFORMS_EXCLUDE = native
 PUTCHAR_FUN = slip_arch_writeb
 
 CONTIKI=../..
-include $(CONTIKI)/Makefile.identify-target
-
 include $(CONTIKI)/Makefile.dir-variables
 MODULES += $(CONTIKI_NG_SERVICES_DIR)/slip-cmd
 
-MODULES_REL += $(TARGET)
+# --- ESTA ES LA LÍNEA QUE FALTA PARA ARREGLAR EL ERROR ---
 PROJECT_SOURCEFILES += slip-net.c
 
-# custom net layer, but with IPv6 enabled
+# Configuraciones de red para Slip-Radio
 MAKE_NET = MAKE_NET_IPV6
 MAKE_ROUTING = MAKE_ROUTING_NULLROUTING
+
 include $(CONTIKI)/Makefile.include

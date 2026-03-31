@@ -13,18 +13,15 @@
 #define NETSTACK_CONF_RADIO prop_mode_driver
 
 /* ================== SEGURIDAD AES-128 (LLSEC) ================== */
-/* ACTIVAR SIEMPRE PARA TU TFM */
-#define LLSEC802154_CONF_ENABLED          1
-#define NETSTACK_CONF_LLSEC               nonreplaying_6lo_web_driver
-#undef LLSEC802154_CONF_STRATEGY
-#define LLSEC802154_CONF_STRATEGY llsec802154_std_strategy
-#define LLSEC802154_CONF_SECURITY_LEVEL   3
+#undef LLSEC802154_CONF_ENABLED
+#define LLSEC802154_CONF_ENABLED          0
 
-/* Llave Maestra (Debe ser idéntica al nodo y al border router) */
-#define SHARED_MASTER_KEY { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, \
-                             0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F }
+#undef FRAME802154_CONF_VERSION
+#define FRAME802154_CONF_VERSION          FRAME802154_IEEE802154_2006
 
-#define LLSEC802154_CONF_DEFAULT_KEY0     SHARED_MASTER_KEY
+#undef NETSTACK_CONF_FRAMER
+#define NETSTACK_CONF_FRAMER              framer_802154
+
 
 /* ================== Configuración SLIP ================== */
 #define UIP_CONF_ROUTER                 0
@@ -34,10 +31,12 @@
 #define CMD_CONF_HANDLERS slip_radio_cmd_handler
 #endif
 
+/* Driver de red específico para Slip-Radio */
+
 #define NETSTACK_CONF_NETWORK slipnet_driver
 
-/* USAR EL FRAMER 802.15.4 (Obligatorio para leer cabeceras de seguridad) */
-#undef NETSTACK_CONF_FRAMER
-#define NETSTACK_CONF_FRAMER framer_802154
+/* Mantener la radio siempre encendida para no perder paquetes del nodo */
+#undef NETSTACK_CONF_RDC
+#define NETSTACK_CONF_RDC                 nullrdc_driver
 
 #endif /* PROJECT_CONF_H_ */
