@@ -3,7 +3,7 @@
 
 /* ================== 802.15.4 (Radio) ================== */
 #undef IEEE802154_CONF_PANID
-#define IEEE802154_CONF_PANID 0xabcd
+#define IEEE802154_CONF_PANID 0x0001
 
 #undef IEEE802154_CONF_DEFAULT_CHANNEL
 #define IEEE802154_CONF_DEFAULT_CHANNEL 0
@@ -29,7 +29,7 @@
 #define FRAME802154_CONF_VERSION          FRAME802154_IEEE802154_2006
 
 // 3. Estrategia de seguridad adaptativa
-#define LLSEC802154_CONF_STRATEGY         adaptive_strategy
+#define LLSEC802154_CONF_STRATEGY         nonreplaying_strategy
 
 // 4. Solo Autenticación MIC-32 
 #define LLSEC802154_CONF_SECURITY_LEVEL   3

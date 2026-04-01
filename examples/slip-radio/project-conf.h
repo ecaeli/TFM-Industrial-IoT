@@ -3,7 +3,7 @@
 
 /* ================== Configuración de Radio Sub-1 GHz ================== */
 #undef IEEE802154_CONF_PANID
-#define IEEE802154_CONF_PANID 0xabcd
+#define IEEE802154_CONF_PANID 0x0001
 
 #undef IEEE802154_CONF_DEFAULT_CHANNEL
 #define IEEE802154_CONF_DEFAULT_CHANNEL 0
@@ -14,14 +14,13 @@
 
 /* ================== SEGURIDAD AES-128 (LLSEC) ================== */
 #undef LLSEC802154_CONF_ENABLED
-#define LLSEC802154_CONF_ENABLED          0
+#define LLSEC802154_CONF_ENABLED          1
 
 #undef FRAME802154_CONF_VERSION
 #define FRAME802154_CONF_VERSION          FRAME802154_IEEE802154_2006
 
 #undef NETSTACK_CONF_FRAMER
 #define NETSTACK_CONF_FRAMER              framer_802154
-
 
 /* ================== Configuración SLIP ================== */
 #define UIP_CONF_ROUTER                 0
