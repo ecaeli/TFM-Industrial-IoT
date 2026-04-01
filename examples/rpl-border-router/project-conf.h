@@ -3,7 +3,7 @@
 
 /* IDENTIDAD DE RED */
 #undef IEEE802154_CONF_PANID
-#define IEEE802154_CONF_PANID             0xabcd
+#define IEEE802154_CONF_PANID             0x0001
 
 #undef IEEE802154_CONF_DEFAULT_CHANNEL
 #define IEEE802154_CONF_DEFAULT_CHANNEL    0
@@ -22,7 +22,7 @@
 #define FRAME802154_CONF_VERSION           FRAME802154_IEEE802154_2006
 
 #undef LLSEC802154_CONF_STRATEGY
-#define LLSEC802154_CONF_STRATEGY         adaptive_strategy
+#define LLSEC802154_CONF_STRATEGY         nonreplaying_strategy
 
 #undef LLSEC802154_CONF_SECURITY_LEVEL
 #define LLSEC802154_CONF_SECURITY_LEVEL   3
@@ -32,22 +32,33 @@
 
 #define LLSEC802154_CONF_DEFAULT_KEY0      SHARED_MASTER_KEY
 
+#undef CSMA_CONF_ACK_WAIT_TIME
+#define CSMA_CONF_ACK_WAIT_TIME (RTIMER_SECOND / 20)
+
 /* ================== RED Y MEMORIA ================== */
+#ifndef BORDER_ROUTER_CONF_WEBSERVER
+#define BORDER_ROUTER_CONF_WEBSERVER 1
+#endif
+#define UIP_CONF_TCP 1
+
 #undef PACKETBUF_CONF_SIZE
 #define PACKETBUF_CONF_SIZE               128
 
 #undef RPL_CONF_WITH_STORING
 #define RPL_CONF_WITH_STORING             0
 
+#undef SICLOWPAN_CONF_FRAG
+#define SICLOWPAN_CONF_FRAG            1
+
 /* ================== SUPER LOGS (DEBUG TOTAL) ================== */
 /* Al poner DBG, verás también los INFO */
 #define LOG_CONF_LEVEL_RPL                LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_TCPIP              LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_LLSEC              LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBG
+#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBGa
 #define LOG_CONF_LEVEL_FRAMER             LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_6LOWPAN            LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_SLIP               LOG_LEVEL_DBG  /* <-- Para vigilar el cable USB */
+#define LOG_CONF_LEVEL_SLIP               LOG_LEVEL_DBG 
 #define LOG_CONF_LEVEL_MAIN               LOG_LEVEL_DBG
 
 /* Ajustes de CSMA para evitar pérdida de ACKs */

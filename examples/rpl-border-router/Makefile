@@ -1,24 +1,27 @@
 CONTIKI_PROJECT = border-router
 all: $(CONTIKI_PROJECT)
-
 CONTIKI = ../..
 
-# Habilitación del soporte de seguridad IEEE 802.15.4 en la compilación
+# Exclusión de plataformas no compatibles
+PLATFORMS_EXCLUDE = z1
+
+# --- CONFIGURACIÓN DE RED Y SEGURIDAD ---
+# Habilitación de seguridad IEEE 802.15.4
 MAKE_WITH_SECURITY = 1
 
-# Módulos necesarios para el Border Router con Seguridad
-# Simplificamos los módulos para evitar conflictos de rutas
+# Módulos de la capa de seguridad (LLSEC) 
+# IMPORTANTE: Usamos el driver que requiere el webserver con seguridad
 MODULES += os/net/llsec
 MODULES += os/net/llsec/nonreplaying
 
-# Inclusión de las variables de directorio para localizar los servicios de red
+# Inclusión de las variables de directorio
 include $(CONTIKI)/Makefile.dir-variables
 
-# Módulo encargado de gestionar las funciones de enrutamiento del Border Router
+# Módulo de enrutamiento RPL
 MODULES += $(CONTIKI_NG_SERVICES_DIR)/rpl-border-router
 
-# Activación del servidor web integrado para visualización de la tabla de rutas
+# Servidor web (Esto es lo que pedía TCP)
 MODULES_REL += webserver
 
-# Inclusión de la lógica principal de compilación de Contiki-NG
+# Inclusión de la lógica principal
 include $(CONTIKI)/Makefile.include
