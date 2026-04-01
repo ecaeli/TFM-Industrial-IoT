@@ -3,14 +3,14 @@
 
 /* IDENTIDAD DE RED */
 #undef IEEE802154_CONF_PANID
-#define IEEE802154_CONF_PANID             0x0001
+#define IEEE802154_CONF_PANID             0x0000
 
 #undef IEEE802154_CONF_DEFAULT_CHANNEL
 #define IEEE802154_CONF_DEFAULT_CHANNEL    0
 
 /* ================== SEGURIDAD ================== */
 #undef LLSEC802154_CONF_ENABLED
-#define LLSEC802154_CONF_ENABLED          1
+#define LLSEC802154_CONF_ENABLED          0
 
 #undef NETSTACK_CONF_LLSEC
 #define NETSTACK_CONF_LLSEC               nonreplaying_set_llsec_driver
@@ -31,9 +31,8 @@
                             0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F }
 
 #define LLSEC802154_CONF_DEFAULT_KEY0      SHARED_MASTER_KEY
+#define NONCORESEC_CONF_KEY                SHARED_MASTER_KEY
 
-#undef CSMA_CONF_ACK_WAIT_TIME
-#define CSMA_CONF_ACK_WAIT_TIME (RTIMER_SECOND / 20)
 
 /* ================== RED Y MEMORIA ================== */
 #ifndef BORDER_ROUTER_CONF_WEBSERVER
@@ -55,7 +54,7 @@
 #define LOG_CONF_LEVEL_RPL                LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_TCPIP              LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_LLSEC              LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBGa
+#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_FRAMER             LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_6LOWPAN            LOG_LEVEL_DBG
 #define LOG_CONF_LEVEL_SLIP               LOG_LEVEL_DBG 
