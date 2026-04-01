@@ -1,5 +1,3 @@
-MAKE_WITH_SECURITY = 1
-
 CONTIKI_PROJECT=slip-radio
 all: $(CONTIKI_PROJECT)
 
@@ -7,6 +5,9 @@ all: $(CONTIKI_PROJECT)
 PLATFORMS_EXCLUDE = native
 
 PUTCHAR_FUN = slip_arch_writeb
+MAKE_MAC = MAKE_MAC_TSCH
+MAKE_WITH_SECURITY = 1
+MODULES += os/services/shell
 
 CONTIKI=../..
 include $(CONTIKI)/Makefile.dir-variables

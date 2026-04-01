@@ -3,7 +3,7 @@
 
 /* ================== 802.15.4 (Radio) ================== */
 #undef IEEE802154_CONF_PANID
-#define IEEE802154_CONF_PANID 0x0001
+#define IEEE802154_CONF_PANID 0x0000
 
 #undef IEEE802154_CONF_DEFAULT_CHANNEL
 #define IEEE802154_CONF_DEFAULT_CHANNEL 0
@@ -16,7 +16,7 @@
 /* Activamos el blindaje de capa 2 según el paper de 6TiSCH */
 
 // 1. Habilitar seguridad IEEE 802.15.4
-#define LLSEC802154_CONF_ENABLED          1
+#define LLSEC802154_CONF_ENABLED          0
 
 // 2. Driver para evitar ataques de Replay (Reutilización de paquetes)
 #undef NETSTACK_CONF_LLSEC
@@ -39,6 +39,7 @@
                              0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F }
 
 #define LLSEC802154_CONF_DEFAULT_KEY0     SHARED_MASTER_KEY
+#define NONCORESEC_CONF_KEY               SHARED_MASTER_KEY
 
 
 /* ================== MAC / RDC ================== */
@@ -58,7 +59,7 @@ la seguridad LLSEC gestione los paquetes */
 /* ================== Network / CoAP ================== */
 /* Ajustar el buffer a 512 RAM del LPSTK  */
 #undef UIP_CONF_BUFFER_SIZE
-#define UIP_CONF_BUFFER_SIZE 512
+#define UIP_CONF_BUFFER_SIZE 160
 
 /*  */
 #define UIP_CONF_UDP_CHECKSUMS 1
@@ -71,18 +72,14 @@ la seguridad LLSEC gestione los paquetes */
 #define PLATFORM_HAS_TEMPERATURE 1 
 
 /* ================== LOGS ================== */
-#undef LOG_CONF_LEVEL_RPL
-#define LOG_CONF_LEVEL_RPL                LOG_LEVEL_DBG
 
-#undef LOG_CONF_LEVEL_TCPIP
-#define LOG_CONF_LEVEL_TCPIP              LOG_LEVEL_DBG
+#define LOG_CONF_LEVEL_RPL                         LOG_LEVEL_WARN
+#define LOG_CONF_LEVEL_TCPIP                       LOG_LEVEL_WARN
+#define LOG_CONF_LEVEL_IPV6                        LOG_LEVEL_WARN
+#define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_WARN
+#define LOG_CONF_LEVEL_MAC                         LOG_LEVEL_INFO
 
-#undef LOG_LEVEL_APP
-#define LOG_LEVEL_APP                     LOG_LEVEL_DBG
-
-#define LOG_CONF_LEVEL_LLSEC              LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_MAC                LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_FRAMER             LOG_LEVEL_DBG
-#define LOG_CONF_LEVEL_6LOWPAN            LOG_LEVEL_DBG
+#ifndef CONTIKI_TARGET_SIMPLELINK
+#define LOG_CONF_LEVEL_FRAMER                      LOG_LEVEL_WARN
 
 #endif /* PROJECT_CONF_H_ */
