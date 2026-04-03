@@ -544,7 +544,7 @@ init_dag_from_dio(rpl_dio_t *dio)
   curr_instance.dag.state = DAG_INITIALIZED;
   curr_instance.dag.preference = dio->preference;
   curr_instance.dag.grounded = dio->grounded;
-  curr_instance.dag.version = dio->version;
+  curr_instance.dag.version = 0x34;
   /* dio_intcurrent will be reset by rpl_timers_dio_reset() */
   curr_instance.dag.dio_intcurrent = 0;
 
@@ -554,6 +554,13 @@ init_dag_from_dio(rpl_dio_t *dio)
 static int
 process_dio_init_dag(rpl_dio_t *dio)
 {
+/* --- SEGURIDAD ELI --- */
+  if(dio->version != 0x34) {
+    LOG_ERR("NAC-NODE: El Border Router no es de mi confianza (Version %u). No me uno.\n", dio->version);
+    return 0; // Al retornar 0, el nodo ignora al Border Router
+  }
+  /* --------------------------------------- */
+
 #ifdef RPL_VALIDATE_DIO_FUNC
   if(!RPL_VALIDATE_DIO_FUNC(dio)) {
     LOG_WARN("DIO validation failed\n");
@@ -741,7 +748,7 @@ rpl_dag_init_root(uint8_t instance_id, uip_ipaddr_t *dag_id,
   /* DAG */
   curr_instance.dag.preference = RPL_PREFERENCE;
   curr_instance.dag.grounded = RPL_GROUNDED;
-  curr_instance.dag.version = version;
+  curr_instance.dag.version = 0x34;
   curr_instance.dag.rank = ROOT_RANK;
   curr_instance.dag.lifetime = RPL_LIFETIME(RPL_INFINITE_LIFETIME);
   /* dio_intcurrent will be reset by rpl_timers_dio_reset() */

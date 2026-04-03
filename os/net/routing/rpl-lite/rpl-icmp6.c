@@ -132,6 +132,23 @@ rpl_icmp6_update_nbr_table(uip_ipaddr_t *from, nbr_table_reason_t reason, void *
 static void
 dis_input(void)
 {
+    /* --- ESTRATEGIA NAC: WHITELIST REPARADA --- */
+  uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x2e, 0x04, 0x7a, 0x37}; // Definido byte a byte
+
+  if(memcmp(&UIP_IP_BUF->srcipaddr.u8[8], amigo_iid, 8) != 0) {
+      LOG_ERR("NAC: Acceso RECHAZADO para nodo: ");
+      LOG_ERR_6ADDR(&UIP_IP_BUF->srcipaddr);
+      LOG_ERR_("\n");
+      goto discard;
+  }
+
+   /* ---  --- */
+
+  if(!curr_instance.used) {
+    LOG_WARN("dis_input: not in an instance yet, discard\n");
+    goto discard;
+  }
+  
   if(!curr_instance.used) {
     LOG_WARN("dis_input: not in an instance yet, discard\n");
     goto discard;
@@ -210,6 +227,23 @@ dio_input(void)
   dio.version = buffer[i++];
   dio.rank = get16(buffer, i);
   i += 2;
+
+
+/* --- INICIO MODIFICACIÓN NAC --- */
+  if(dio.version != 0x34) { 
+    LOG_ERR("NAC: Intruso detectado! Version %u no autorizada.\n", dio.version);
+    
+    // Buscamos al nodo en la tabla de vecinos y lo eliminamos
+    uip_ds6_nbr_t *nbr = uip_ds6_nbr_lookup(&from);
+    if(nbr != NULL) {
+      LOG_ERR("NAC: Expulsando nodo de la tabla de vecinos: ");
+      LOG_ERR_6ADDR(&from);
+      LOG_ERR_("\n");
+      uip_ds6_nbr_rm(nbr);
+    }
+    goto discard; 
+  }
+  /* --- FIN MODIFICACIÓN NAC --- */
 
   dio.grounded = buffer[i] & RPL_DIO_GROUNDED;
   dio.mop = (buffer[i]& RPL_DIO_MOP_MASK) >> RPL_DIO_MOP_SHIFT;
@@ -483,7 +517,19 @@ dao_input(void)
   uip_ipaddr_t from;
 
   memset(&dao, 0, sizeof(dao));
+  
+  /* --- ESTRATEGIA NAC: WHITELIST REPARADA --- */
+  uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x2e, 0x04, 0x7a, 0x37}; // Definido byte a byte
 
+  if(memcmp(&UIP_IP_BUF->srcipaddr.u8[8], amigo_iid, 8) != 0) {
+      LOG_ERR("NAC: Acceso RECHAZADO para nodo: ");
+      LOG_ERR_6ADDR(&UIP_IP_BUF->srcipaddr);
+      LOG_ERR_("\n");
+      goto discard;
+  }
+
+   /* ---  --- */
+  
   dao.instance_id = UIP_ICMP_PAYLOAD[0];
   if(!curr_instance.used || curr_instance.instance_id != dao.instance_id) {
     LOG_ERR("dao_input: unknown RPL instance %u, discard\n", dao.instance_id);

@@ -31,6 +31,7 @@
  */
 
 #include "contiki.h"
+#include "net/routing/rpl-lite/rpl.h"
 
 /* Log configuration */
 #include "sys/log.h"
@@ -46,6 +47,11 @@ PROCESS_THREAD(contiki_ng_br, ev, data)
 {
   PROCESS_BEGIN();
 
+/* --- INICIO NAC: Forzar Versión Segura --- */
+  curr_instance.dag.version = 0x34; 
+  LOG_INFO("NAC: Configurando Border Router con llave 0x34\n");
+  /* --- FIN NAC --- */
+    
 #if BORDER_ROUTER_CONF_WEBSERVER
   PROCESS_NAME(webserver_nogui_process);
   process_start(&webserver_nogui_process, NULL);
