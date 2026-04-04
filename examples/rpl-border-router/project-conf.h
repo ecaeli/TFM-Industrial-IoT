@@ -4,10 +4,6 @@
 #undef IEEE802154_CONF_PANID
 #define IEEE802154_CONF_PANID             0x81a5
 
-/* --- CONFIGURACIÓN DE ADMISIÓN (NAC) --- */
-/* Definimos nuestra llave secreta de 32 bits */
-#define NAC_AUTH_TOKEN                    0x34
-
 /* Desactivamos el modo seguro nativo para evitar fragmentación y errores de MTU */
 #undef RPL_CONF_WITH_SECURITY
 #define RPL_CONF_WITH_SECURITY            0

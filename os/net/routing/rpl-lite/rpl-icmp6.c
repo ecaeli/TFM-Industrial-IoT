@@ -490,8 +490,9 @@ dao_input(void)
   memset(&dao, 0, sizeof(dao));
   
   /* --- ESTRATEGIA NAC: WHITELIST REPARADA --- */
-  uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x2e, 0x04, 0x7a, 0x37}; // Definido byte a byte
-
+  //uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x2e, 0x04, 0x7a, 0x37}; // Definido byte a byte
+  uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x1c, 0xa7, 0x5e, 0x2a};
+  
   if(memcmp(&UIP_IP_BUF->srcipaddr.u8[8], amigo_iid, 8) != 0) {
       LOG_ERR("NAC: Acceso RECHAZADO para nodo: ");
       LOG_ERR_6ADDR(&UIP_IP_BUF->srcipaddr);
