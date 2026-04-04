@@ -41,23 +41,6 @@
 /* Prueba ahora con 1, si falla al compilar o al leer, vuelve a 0 */
 #define PLATFORM_HAS_TEMPERATURE 1 
 
-/* ================== Seguridad ================== */
-
-/* 1. Activar el modo de seguridad de RPL */
-#undef RPL_CONF_WITH_SECURITY
-#define RPL_CONF_WITH_SECURITY 1
-
-/* 2. Definir la clave de red (16 bytes para AES-128) */
-#undef RPL_CONF_SECURITY_KEY
-#define RPL_CONF_SECURITY_KEY { 0x01, 0x02, 0x03, 0x04, \
-                                0x05, 0x06, 0x07, 0x08, \
-                                0x09, 0x0a, 0x0b, 0x0c, \
-                                0x0d, 0x0e, 0x0f, 0x10 }
-
-/* 3. Definir el nivel de seguridad (AES-128 con CCM) */
-#undef RPL_CONF_SECURITY_LEVEL
-#define RPL_CONF_SECURITY_LEVEL 1
-
 /* ================== LOGS ================== */
 #define LOG_CONF_LEVEL_RPL    LOG_LEVEL_INFO
 #define LOG_CONF_LEVEL_TCPIP  LOG_LEVEL_INFO
