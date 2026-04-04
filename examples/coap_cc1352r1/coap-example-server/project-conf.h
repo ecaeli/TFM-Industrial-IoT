@@ -16,6 +16,7 @@
 /* Obligatorio 0 para funcionar con el BR "native" de la Raspberry */
 #undef RPL_CONF_WITH_STORING
 #define RPL_CONF_WITH_STORING 0
+#define RPL_VALIDATE_DIO_FUNC my_security_validate_dio
 
 /* ================== MAC / RDC ================== */
 #undef NETSTACK_CONF_MAC
@@ -46,5 +47,7 @@
 #define LOG_CONF_LEVEL_TCPIP  LOG_LEVEL_INFO
 #define LOG_CONF_LEVEL_COAP   LOG_LEVEL_INFO
 #define LOG_LEVEL_APP         LOG_LEVEL_INFO
+#define LOG_CONF_LEVEL_MAIN    LOG_LEVEL_INFO
+#define LOG_CONF_MAX_LEVEL     LOG_LEVEL_INFO
 
 #endif /* PROJECT_CONF_H_ */

@@ -46,6 +46,7 @@
 #include "net/ipv6/uip-sr.h"
 #include "net/nbr-table.h"
 #include "net/link-stats.h"
+#include "nac-security.h"
 
 /* Log configuration */
 #include "sys/log.h"
