@@ -64,6 +64,7 @@
 #define RPL_DIO_PREFERENCE_MASK          0x07
 
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
+extern int check_mac_in_ram(const uint8_t *iid);
 
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
@@ -501,18 +502,22 @@ dao_input(void)
 
   memset(&dao, 0, sizeof(dao));
   
-  /* --- ESTRATEGIA NAC: WHITELIST REPARADA --- */
-  //uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x2e, 0x04, 0x7a, 0x37}; // Definido byte a byte
-  uint8_t amigo_iid[8] = {0x02, 0x12, 0x4b, 0x00, 0x1c, 0xa7, 0x5e, 0x2a};
-  
-  if(memcmp(&UIP_IP_BUF->srcipaddr.u8[8], amigo_iid, 8) != 0) {
-      LOG_ERR("NAC: Acceso RECHAZADO para nodo: ");
+  /* --- ESTRATEGIA NAC: WHITELIST DINÁMICA --- */
+  // Extraemos el identificador (IID) del nodo que envía el DAO
+  uint8_t *sender_iid = &UIP_IP_BUF->srcipaddr.u8[8];
+
+  // Consultamos si está en la lista que Node-RED ha ido llenando
+  if(check_mac_in_ram(sender_iid) == 0) {
+      LOG_ERR("NAC: Acceso RECHAZADO. Nodo no presente en la Whitelist de RAM: ");
       LOG_ERR_6ADDR(&UIP_IP_BUF->srcipaddr);
       LOG_ERR_("\n");
-      goto discard;
+      goto discard; // Si no está en la lista, el Border Router lo ignora
   }
 
-   /* ---  --- */
+  LOG_INFO("NAC: Acceso concedido (encontrado en RAM) para: ");
+  LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
+  LOG_INFO_("\n");
+  
   
   dao.instance_id = UIP_ICMP_PAYLOAD[0];
   if(!curr_instance.used || curr_instance.instance_id != dao.instance_id) {
