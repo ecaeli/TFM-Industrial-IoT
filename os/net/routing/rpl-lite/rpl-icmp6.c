@@ -64,7 +64,7 @@
 #define RPL_DIO_PREFERENCE_MASK          0x07
 
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
-//extern int check_mac_in_ram(const uint8_t *iid);
+
 extern bool border_router_on_dis(const uip_ipaddr_t *src, 
                                  const linkaddr_t *lladdr);
 /*---------------------------------------------------------------------------*/
@@ -144,6 +144,7 @@ dis_input(void)
   LOG_INFO("received a DIS from ");
   LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
   LOG_INFO_("\n");
+
 /* --- INICIO BLOQUE NAC --- */
   
   // 1. Obtenemos la IP de origen del buffer IPv6
@@ -216,6 +217,11 @@ dio_input(void)
   dio.lifetime_unit = RPL_DEFAULT_LIFETIME_UNIT;
 
   uip_ipaddr_copy(&from, &UIP_IP_BUF->srcipaddr);
+
+  /* --- VALIDAR TOKEN --- */
+  extern void nac_confirm_connection(const linkaddr_t *lladdr);
+  nac_confirm_connection((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
+  /* ------------------- */
 
   buffer_length = uip_len - uip_l3_icmp_hdr_len;
 
@@ -495,7 +501,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
   // Aquí calcularemos el HMAC real más adelante
-  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11}; 
+  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11}; //cambio para pruebas
   memcpy(&buffer[pos], token, 8);
   pos += 8;
   /* --- FIN INSERCIÓN TOKEN --- */
@@ -516,23 +522,6 @@ dao_input(void)
   uip_ipaddr_t from;
 
   memset(&dao, 0, sizeof(dao));
-  
-  /* --- ESTRATEGIA NAC: WHITELIST DINÁMICA --- 
-  // Extraemos el identificador (IID) del nodo que envía el DAO
-  uint8_t *sender_iid = &UIP_IP_BUF->srcipaddr.u8[8];
-
-  // Consultamos si está en la lista que Node-RED ha ido llenando
-  if(check_mac_in_ram(sender_iid) == 0) {
-      LOG_ERR("NAC: Acceso RECHAZADO. Nodo no presente en la Whitelist de RAM: ");
-      LOG_ERR_6ADDR(&UIP_IP_BUF->srcipaddr);
-      LOG_ERR_("\n");
-      goto discard; // Si no está en la lista, el Border Router lo ignora
-  }
-
-  LOG_INFO("NAC: Acceso concedido (encontrado en RAM) para: ");
-  LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
-  LOG_INFO_("\n");*/
-  
   
   dao.instance_id = UIP_ICMP_PAYLOAD[0];
   if(!curr_instance.used || curr_instance.instance_id != dao.instance_id) {
