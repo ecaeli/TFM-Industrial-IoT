@@ -2,132 +2,159 @@
 #include "net/routing/rpl-lite/rpl.h"
 #include "net/ipv6/uip-ds6-nbr.h"
 #include "net/linkaddr.h"
+#include "net/ipv6/uip.h"
 #include "sys/log.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdbool.h> // //modificado: Necesario para usar bool
 
-/* CONFIGURAR LOGS */
+/* =========================
+ * CONFIG LOG
+ * ========================= */
 #define LOG_MODULE "RPL BR"
 #define LOG_LEVEL LOG_LEVEL_INFO
 
-#define MAX_NODES 20
-static uint8_t whitelist_ram[MAX_NODES][8];
-static int nodes_count = 0;
+#define MAX_WHITELIST 20
+#define MAX_TRACKED   20
+PROCESS_NAME(contiki_ng_br);
+/* =========================
+ * ESTRUCTURAS Y VARIABLES
+ * ========================= */
+typedef enum {
+  NAC_EMPTY = 0,
+  NAC_PENDING,
+  NAC_AUTHORIZED
+} nac_state_t;
 
-/* VARIABLES PARA DETECTAR NUEVOS NODOS */
-static uint8_t need_reload = 0;
-static struct etimer reload_timer;
+typedef struct {
+  uip_ipaddr_t ip;
+  uint8_t mac[8];
+  nac_state_t state;
+} nac_entry_t;
+
+static nac_entry_t tracked_nodes[MAX_TRACKED];
+uint8_t whitelist_ram[MAX_WHITELIST][8];
+int nodes_count = 0;
+
+static bool need_reload = false; // //modificado: Bandera para no bloquear el DIS
 static struct etimer nbr_timer;
 
-/* --- FUNCIÓN DE LECTURA WHITELIST --- */
-void cargar_desde_txt() {
+/* =========================
+ * FUNCIONES DE WHITELIST
+ * ========================= */
+
+bool mac_en_whitelist(const uint8_t *mac) {
+  for(int i = 0; i < nodes_count; i++) {
+    if(memcmp(whitelist_ram[i], mac, 8) == 0) return true;
+  }
+  return false;
+}
+
+void cargar_desde_txt(void) {
   FILE *f;
   char linea[20];
-  
-  LOG_INFO("NAC-PASO-1: Intentando abrir whitelist.\n");
+  LOG_INFO("NAC: Cargando whitelist desde archivo... (Asincrono)\n");
 
   f = fopen("/home/elizabeth/whitelist.txt", "r");
   if(f == NULL) {
-    LOG_ERR("NAC-ERROR: No se pudo abrir el archivo\n");
+    LOG_ERR("NAC: No se pudo abrir el archivo whitelist.txt\n");
     return;
   }
 
-  nodes_count = 0; 
-  
-  while(fgets(linea, sizeof(linea), f) != NULL && nodes_count < MAX_NODES) {
+  nodes_count = 0;
+  while(fgets(linea, sizeof(linea), f) && nodes_count < MAX_WHITELIST) {
     unsigned int m[8];
-    int res = sscanf(linea, "%2x%2x%2x%2x%2x%2x%2x%2x", 
-              &m[0], &m[1], &m[2], &m[3], &m[4], &m[5], &m[6], &m[7]);
-    
-    if(res == 8) {
-      for(int i=0; i<8; i++) {
-        whitelist_ram[nodes_count][i] = (uint8_t)m[i];
-      }
+    if(sscanf(linea, "%2x%2x%2x%2x%2x%2x%2x%2x", 
+       &m[0], &m[1], &m[2], &m[3], &m[4], &m[5], &m[6], &m[7]) == 8) {
+      for(int i=0; i<8; i++) whitelist_ram[nodes_count][i] = (uint8_t)m[i];
       nodes_count++;
-      LOG_INFO("NAC-EXITO: MAC cargada: %s", linea);
     }
   }
-
-  LOG_INFO("NAC-PASO-2: Total en RAM: %d\n", nodes_count);
   fclose(f);
+  LOG_INFO("NAC: Whitelist cargada. %d nodos en RAM\n", nodes_count);
 }
 
-/* BUSCAR MAC EN RAM */
-int mac_en_whitelist(const uint8_t *mac) {
-  for(int i = 0; i < nodes_count; i++) {
-    if(memcmp(whitelist_ram[i], mac, 8) == 0) {
-      return 1;
+static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
+  for(int i=0; i<MAX_TRACKED; i++) {
+    if(tracked_nodes[i].state != NAC_EMPTY) {
+      if(mac && memcmp(tracked_nodes[i].mac, mac, 8) == 0) return &tracked_nodes[i];
     }
   }
-  return 0;
+  for(int i=0; i<MAX_TRACKED; i++) {
+    if(tracked_nodes[i].state == NAC_EMPTY) return &tracked_nodes[i];
+  }
+  return NULL;
 }
 
-/* Declare and auto-start this file's process */
-PROCESS(contiki_ng_br, "Contiki-NG Border Router");
+/* ==========================================================
+ * NAC CORE LOGIC
+ * ========================================================== */
+// //modificado: Ahora es bool para que rpl-icmp6 sepa si autorizar el DIS
+bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
+  const uint8_t *mac = (lladdr != NULL) ? lladdr->u8 : NULL;
+
+  nac_entry_t *entry = get_entry(src, mac);
+  if(entry == NULL) {
+    LOG_ERR("NAC: Tabla de rastreo llena\n");
+    return false;
+  }
+
+  /* Si ya esta autorizado en esta sesion, permitimos */
+  if(entry->state == NAC_AUTHORIZED) {
+    return true;
+  }
+
+  if(mac != NULL) {
+    memcpy(entry->mac, mac, 8);
+    if(mac_en_whitelist(mac)) {
+      entry->state = NAC_AUTHORIZED;
+      LOG_INFO("NAC: Nodo autorizado mediante RAM\n");
+      return true;
+    } else {
+      entry->state = NAC_PENDING;
+      LOG_WARN("NAC: Nodo desconocido. Solicitando recarga de archivo...\n");
+      
+      // //modificado: Solo activamos la bandera. La lectura se hara en el while(1)
+      need_reload = true;
+      process_poll(&contiki_ng_br); // Despierta el proceso principal
+      return false; // Bloqueamos el DIS por ahora
+    }
+  }
+
+  return false;
+}
+
+/* =========================
+ * CONTIKI PROCESS
+ * ========================= */
+PROCESS(contiki_ng_br, "Contiki-NG Border Router NAC");
 AUTOSTART_PROCESSES(&contiki_ng_br);
 
 PROCESS_THREAD(contiki_ng_br, ev, data)
 {
   PROCESS_BEGIN();
 
-  /* CARGA INICIAL */
-  cargar_desde_txt();
-
-  /* INICIAR TIMER DE DETECCIÓN DE VECINOS */
+  cargar_desde_txt(); // Carga inicial al arrancar
   etimer_set(&nbr_timer, CLOCK_SECOND * 5);
 
 #if BORDER_ROUTER_CONF_WEBSERVER
   PROCESS_NAME(webserver_nogui_process);
   process_start(&webserver_nogui_process, NULL);
-#endif /* BORDER_ROUTER_CONF_WEBSERVER */
+#endif
 
-  LOG_INFO("Contiki-NG Border Router started\n");
+  LOG_INFO("BR NAC: Iniciado correctamente\n");
 
   while(1) {
+    PROCESS_YIELD(); // Aqui es donde el servidor web tiene tiempo para respirar
 
-    PROCESS_YIELD();
-
-    /* DETECCIÓN PERIÓDICA DE NODOS RPL */
-    if(ev == PROCESS_EVENT_TIMER && data == &nbr_timer) {
-
-      uip_ds6_nbr_t *nbr = uip_ds6_nbr_head();
-
-      while(nbr != NULL) {
-
-        const uip_lladdr_t *lladdr = uip_ds6_nbr_get_ll(nbr);
-
-        if(lladdr != NULL) {
-
-          if(!mac_en_whitelist(lladdr->addr)) {
-
-            LOG_WARN("NAC-ALERTA: Nodo desconocido detectado\n");
-
-            /* 🔥 activar reload SOLO una vez */
-            if(!need_reload) {
-              need_reload = 1;
-              etimer_set(&reload_timer, CLOCK_SECOND * 2);
-            }
-          } else {
-            LOG_INFO("Nodo autorizado detectado\n");
-          }
-        }
-
-        nbr = uip_ds6_nbr_next(nbr);
-      }
-
-      etimer_reset(&nbr_timer);
+    // //modificado: Aqui ocurre la magia. El archivo se lee en tiempo de ocio
+    if(need_reload || ev == PROCESS_EVENT_POLL) {
+      cargar_desde_txt();
+      need_reload = false;
     }
 
-    /* RELOAD CONTROLADO (DEBOUNCE) */
-    if(ev == PROCESS_EVENT_TIMER && data == &reload_timer) {
-
-      LOG_INFO("NAC-RELOAD: Recargando whitelist desde archivo...\n");
-
-      cargar_desde_txt();
-
-      need_reload = 0;
-
-      LOG_INFO("NAC-RELOAD: Whitelist actualizada. Total nodos: %d\n", nodes_count);
+    if(ev == PROCESS_EVENT_TIMER && data == &nbr_timer) {
+      etimer_reset(&nbr_timer);
     }
   }
 
