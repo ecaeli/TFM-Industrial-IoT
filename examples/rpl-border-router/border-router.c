@@ -34,7 +34,8 @@ typedef struct {
   uip_ipaddr_t ip;
   uint8_t mac[8];
   nac_state_t state;
-  uint8_t attempts; // Contador de reintentos
+  uint8_t attempts; // Contador de reintentos whitelist
+  uint8_t token_errors;
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
@@ -79,6 +80,23 @@ void cargar_desde_txt(void) {
   LOG_INFO("NAC: RAM actualizada. %d nodos permitidos.\n", nodes_count);
 }
 
+/* Funcion para validar token */
+void nac_confirm_connection(const linkaddr_t *lladdr) {
+  if(lladdr == NULL) return;
+  for(int i = 0; i < MAX_TRACKED; i++) {
+    if(tracked_nodes[i].state == NAC_AUTHORIZED && 
+       memcmp(tracked_nodes[i].mac, lladdr->u8, 8) == 0) {
+      if(tracked_nodes[i].token_errors > 0) {
+        LOG_INFO("NAC: Token validado correctamente para %02x%02x. Reseteando errores.\n", 
+                 tracked_nodes[i].mac[6], tracked_nodes[i].mac[7]);
+        tracked_nodes[i].token_errors = 0;
+      }
+      return;
+    }
+  }
+}
+
+
 static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
   for(int i=0; i<MAX_TRACKED; i++) {
     if(tracked_nodes[i].state != NAC_EMPTY) {
@@ -110,13 +128,25 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
 
   /* 1. Verificar si ya está baneado */
   if(entry->state == NAC_BANNED) {
-    // Silencio total: No imprimimos log cada vez para no saturar la consola
+    LOG_INFO("NAC: DIS ignorado. Nodo %02x%02x sigue en lista negra (BANNED).\n", 
+             mac[6], mac[7]);
     return false; 
   }
 
   /* 2. Verificar si ya está autorizado */
   if(entry->state == NAC_AUTHORIZED) {
-    return true;
+    entry->token_errors++; 
+    
+    if(entry->token_errors >= MAX_ATTEMPTS) {
+      entry->state = NAC_BANNED;
+      LOG_ERR("NAC: Nodo %02x%02x autorizado por MAC pero falla Token.\n", 
+              mac[6], mac[7]);
+      return false; 
+    }
+    
+    LOG_WARN("NAC: Nodo %02x%02x reincidente (Posible error Token %u/%u)\n", 
+             mac[6], mac[7], entry->token_errors, MAX_ATTEMPTS);
+    return true; 
   }
 
   /* 3. Proceso de validación */
