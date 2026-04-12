@@ -48,7 +48,7 @@
 #include "net/ipv6/uip-icmp6.h"
 #include "net/packetbuf.h"
 #include "lib/random.h"
-
+#include <stdbool.h>
 #include <inttypes.h>
 #include <limits.h>
 
@@ -64,8 +64,9 @@
 #define RPL_DIO_PREFERENCE_MASK          0x07
 
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
-extern int check_mac_in_ram(const uint8_t *iid);
-
+//extern int check_mac_in_ram(const uint8_t *iid);
+extern bool border_router_on_dis(const uip_ipaddr_t *src, 
+                                 const linkaddr_t *lladdr);
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -140,16 +141,30 @@ dis_input(void)
     goto discard;
   }
   
-  if(!curr_instance.used) {
-    LOG_WARN("dis_input: not in an instance yet, discard\n");
-    goto discard;
-  }
-
   LOG_INFO("received a DIS from ");
   LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
   LOG_INFO_("\n");
+/* --- INICIO BLOQUE NAC --- */
+  
+  // 1. Obtenemos la IP de origen del buffer IPv6
+  const uip_ipaddr_t *src = &UIP_IP_BUF->srcipaddr;
+  
+  // 2. //modificado: Usamos la forma alternativa universal (rápida y segura)
+  const linkaddr_t *lladdr = (const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER);
 
-  rpl_process_dis(&UIP_IP_BUF->srcipaddr, uip_is_addr_mcast(&UIP_IP_BUF->destipaddr));
+  // 3. //modificado: Condicionamos la respuesta de RPL al veredicto del NAC
+  if(border_router_on_dis(src, lladdr)) {
+    LOG_INFO("NAC: Nodo autorizado. Respondiendo con DIO...\n");
+    
+    // Solo si border_router_on_dis devuelve true, ejecutamos el proceso normal
+    rpl_process_dis(&UIP_IP_BUF->srcipaddr, uip_is_addr_mcast(&UIP_IP_BUF->destipaddr));
+    
+  } else {
+    // Si es false, el router ignora el DIS y no envía nada
+    LOG_WARN("NAC: Nodo no autorizado. DIS descartado silenciosamente.\n");
+  }
+
+  /* --- FIN BLOQUE NAC --- */
 
   discard:
     uipbuf_clear();
@@ -502,7 +517,7 @@ dao_input(void)
 
   memset(&dao, 0, sizeof(dao));
   
-  /* --- ESTRATEGIA NAC: WHITELIST DINÁMICA --- */
+  /* --- ESTRATEGIA NAC: WHITELIST DINÁMICA --- 
   // Extraemos el identificador (IID) del nodo que envía el DAO
   uint8_t *sender_iid = &UIP_IP_BUF->srcipaddr.u8[8];
 
@@ -516,7 +531,7 @@ dao_input(void)
 
   LOG_INFO("NAC: Acceso concedido (encontrado en RAM) para: ");
   LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
-  LOG_INFO_("\n");
+  LOG_INFO_("\n");*/
   
   
   dao.instance_id = UIP_ICMP_PAYLOAD[0];

@@ -6,37 +6,42 @@
 #include "sys/log.h"
 #include <string.h>
 #include <stdio.h>
-#include <stdbool.h> // //modificado: Necesario para usar bool
+#include <stdbool.h>
 
 /* =========================
- * CONFIG LOG
+ * CONFIG LOG Y PARÁMETROS
  * ========================= */
 #define LOG_MODULE "RPL BR"
 #define LOG_LEVEL LOG_LEVEL_INFO
 
 #define MAX_WHITELIST 20
 #define MAX_TRACKED   20
+#define MAX_ATTEMPTS  5  // Número máximo de intentos antes del baneo
+
 PROCESS_NAME(contiki_ng_br);
+
 /* =========================
  * ESTRUCTURAS Y VARIABLES
  * ========================= */
 typedef enum {
   NAC_EMPTY = 0,
   NAC_PENDING,
-  NAC_AUTHORIZED
+  NAC_AUTHORIZED,
+  NAC_BANNED      // Nuevo estado de baneo
 } nac_state_t;
 
 typedef struct {
   uip_ipaddr_t ip;
   uint8_t mac[8];
   nac_state_t state;
+  uint8_t attempts; // Contador de reintentos
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
 uint8_t whitelist_ram[MAX_WHITELIST][8];
 int nodes_count = 0;
 
-static bool need_reload = false; // //modificado: Bandera para no bloquear el DIS
+static bool need_reload = false;
 static struct etimer nbr_timer;
 
 /* =========================
@@ -52,12 +57,12 @@ bool mac_en_whitelist(const uint8_t *mac) {
 
 void cargar_desde_txt(void) {
   FILE *f;
-  char linea[20];
-  LOG_INFO("NAC: Cargando whitelist desde archivo... (Asincrono)\n");
+  char linea[25];
+  LOG_INFO("NAC: Sincronizando RAM con whitelist.txt...\n");
 
   f = fopen("/home/elizabeth/whitelist.txt", "r");
   if(f == NULL) {
-    LOG_ERR("NAC: No se pudo abrir el archivo whitelist.txt\n");
+    LOG_ERR("NAC: Error critico al abrir whitelist.txt\n");
     return;
   }
 
@@ -71,7 +76,7 @@ void cargar_desde_txt(void) {
     }
   }
   fclose(f);
-  LOG_INFO("NAC: Whitelist cargada. %d nodos en RAM\n", nodes_count);
+  LOG_INFO("NAC: RAM actualizada. %d nodos permitidos.\n", nodes_count);
 }
 
 static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
@@ -81,17 +86,21 @@ static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
     }
   }
   for(int i=0; i<MAX_TRACKED; i++) {
-    if(tracked_nodes[i].state == NAC_EMPTY) return &tracked_nodes[i];
+    if(tracked_nodes[i].state == NAC_EMPTY) {
+      memset(&tracked_nodes[i], 0, sizeof(nac_entry_t));
+      return &tracked_nodes[i];
+    }
   }
   return NULL;
 }
 
 /* ==========================================================
- * NAC CORE LOGIC
+ * NAC CORE LOGIC CON BANEO
  * ========================================================== */
-// //modificado: Ahora es bool para que rpl-icmp6 sepa si autorizar el DIS
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
   const uint8_t *mac = (lladdr != NULL) ? lladdr->u8 : NULL;
+
+  if(mac == NULL) return false;
 
   nac_entry_t *entry = get_entry(src, mac);
   if(entry == NULL) {
@@ -99,29 +108,42 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
     return false;
   }
 
-  /* Si ya esta autorizado en esta sesion, permitimos */
+  /* 1. Verificar si ya está baneado */
+  if(entry->state == NAC_BANNED) {
+    // Silencio total: No imprimimos log cada vez para no saturar la consola
+    return false; 
+  }
+
+  /* 2. Verificar si ya está autorizado */
   if(entry->state == NAC_AUTHORIZED) {
     return true;
   }
 
-  if(mac != NULL) {
-    memcpy(entry->mac, mac, 8);
-    if(mac_en_whitelist(mac)) {
-      entry->state = NAC_AUTHORIZED;
-      LOG_INFO("NAC: Nodo autorizado mediante RAM\n");
-      return true;
-    } else {
-      entry->state = NAC_PENDING;
-      LOG_WARN("NAC: Nodo desconocido. Solicitando recarga de archivo...\n");
-      
-      // //modificado: Solo activamos la bandera. La lectura se hara en el while(1)
-      need_reload = true;
-      process_poll(&contiki_ng_br); // Despierta el proceso principal
-      return false; // Bloqueamos el DIS por ahora
+  /* 3. Proceso de validación */
+  memcpy(entry->mac, mac, 8);
+  
+  if(mac_en_whitelist(mac)) {
+    entry->state = NAC_AUTHORIZED;
+    entry->attempts = 0; // Resetear intentos al tener éxito
+    LOG_INFO("NAC: Nodo autorizado [%02x%02x]\n", mac[6], mac[7]);
+    return true;
+  } else {
+    // Si no está en RAM, incrementamos intentos
+    entry->attempts++;
+    
+    if(entry->attempts >= MAX_ATTEMPTS) {
+      entry->state = NAC_BANNED;
+      LOG_ERR("NAC: !!! BANNED !!! MAC %02x%02x excedio intentos.\n", mac[6], mac[7]);
+      return false;
     }
-  }
 
-  return false;
+    entry->state = NAC_PENDING;
+    LOG_WARN("NAC: Desconocido (Intento %u/%u). Recargando...\n", entry->attempts, MAX_ATTEMPTS);
+    
+    need_reload = true;
+    process_poll(&contiki_ng_br);
+    return false;
+  }
 }
 
 /* =========================
@@ -134,7 +156,7 @@ PROCESS_THREAD(contiki_ng_br, ev, data)
 {
   PROCESS_BEGIN();
 
-  cargar_desde_txt(); // Carga inicial al arrancar
+  cargar_desde_txt(); 
   etimer_set(&nbr_timer, CLOCK_SECOND * 5);
 
 #if BORDER_ROUTER_CONF_WEBSERVER
@@ -142,12 +164,11 @@ PROCESS_THREAD(contiki_ng_br, ev, data)
   process_start(&webserver_nogui_process, NULL);
 #endif
 
-  LOG_INFO("BR NAC: Iniciado correctamente\n");
+  LOG_INFO("BR NAC: Sistema de baneo activo (Max: %u intentos)\n", MAX_ATTEMPTS);
 
   while(1) {
-    PROCESS_YIELD(); // Aqui es donde el servidor web tiene tiempo para respirar
+    PROCESS_YIELD();
 
-    // //modificado: Aqui ocurre la magia. El archivo se lee en tiempo de ocio
     if(need_reload || ev == PROCESS_EVENT_POLL) {
       cargar_desde_txt();
       need_reload = false;
