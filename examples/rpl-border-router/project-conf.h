@@ -27,6 +27,20 @@
 #define UIP_CONF_TCP 1
 #endif
 
+/* 1. Desactivamos la verificación de Checksum UDP */
+/* Muchos generadores de paquetes en Linux (como nc) no calculan el checksum 
+   correctamente para paquetes inyectados en TUN, y Contiki los tira. */
+#undef UIP_CONF_UDP_CHECKSUMS
+#define UIP_CONF_UDP_CHECKSUMS                1
+
+/* 2. Forzamos a que la pila UDP esté activa y acepte paquetes */
+#undef UIP_CONF_UDP
+#define UIP_CONF_UDP                          1
+
+/* Aumentar el tamaño del buffer por si el paquete es más grande de lo esperado */
+#undef UIP_CONF_BUFFER_SIZE
+#define UIP_CONF_BUFFER_SIZE 1280
+
 /* Verbosidad de los Logs */
 #undef LOG_CONF_LEVEL_RPL
 #define LOG_CONF_LEVEL_RPL                         LOG_LEVEL_DBG
@@ -34,5 +48,9 @@
 /* Específicamente para ver errores de paquetes descartados */
 #undef LOG_CONF_LEVEL_6LOWPAN
 #define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_DBG
+
+/* Esto nos dirá si CoAP está rechazando el paquete por formato */
+#undef LOG_CONF_LEVEL_COAP
+#define LOG_CONF_LEVEL_COAP                        LOG_LEVEL_DBG
 
 #endif /* PROJECT_CONF_H_ */
