@@ -8,6 +8,10 @@
 #undef RPL_CONF_WITH_SECURITY
 #define RPL_CONF_WITH_SECURITY            0
 
+/* ================== CoAP ================== */
+#define COAP_SERVER_PORT 5683
+#define COAP_SERVER_CONF_ENABLED       1
+
 #ifdef CONTIKI_TARGET_SKY
 /* Save some RAM and ROM */
 #define QUEUEBUF_CONF_NUM              4

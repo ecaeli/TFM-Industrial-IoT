@@ -4,9 +4,12 @@
 #include "net/linkaddr.h"
 #include "net/ipv6/uip.h"
 #include "sys/log.h"
+#include "coap-engine.h"
+#include "coap-blocking-api.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdbool.h>
+
 
 /* =========================
  * CONFIG LOG Y PARÁMETROS
@@ -14,11 +17,17 @@
 #define LOG_MODULE "RPL BR"
 #define LOG_LEVEL LOG_LEVEL_INFO
 
+/* Parámetros NAC */
 #define MAX_WHITELIST 20
 #define MAX_TRACKED   20
 #define MAX_ATTEMPTS  5  // Número máximo de intentos antes del baneo
+#define SERVER_EP "coap://[bbbb::1]" // IP del Host donde corre Node-RED
+
 
 PROCESS_NAME(contiki_ng_br);
+
+/* Procesos */
+PROCESS(nac_coap_process, "NAC CoAP Notifier");
 
 /* =========================
  * ESTRUCTURAS Y VARIABLES
@@ -41,9 +50,32 @@ typedef struct {
 static nac_entry_t tracked_nodes[MAX_TRACKED];
 uint8_t whitelist_ram[MAX_WHITELIST][8];
 int nodes_count = 0;
-
 static bool need_reload = false;
 static struct etimer nbr_timer;
+
+static char coap_payload[128]; //coap 
+
+/* ============================
+ * LÓGICA DE NOTIFICACIÓN COAP
+ * ============================ */
+
+void avisar_a_nodered(const uint8_t *mac, const char *estado) {
+  snprintf(coap_payload, sizeof(coap_payload),
+           "{\"mac\":\"%02x%02x%02x%02x%02x%02x%02x%02x\",\"status\":\"%s\"}",
+           mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], mac[6], mac[7], estado);
+  
+  process_post(&nac_coap_process, PROCESS_EVENT_CONTINUE, NULL);
+}
+
+void response_handler(coap_message_t *response) {
+  if(response == NULL) {
+    LOG_INFO("NAC: CoAP Timeout (Node-RED no responde)\n");
+    return;
+  }
+  LOG_INFO("NAC: Evento sincronizado con Node-RED\n");
+}
+
+
 
 /* =========================
  * FUNCIONES DE WHITELIST
@@ -141,6 +173,7 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
       entry->state = NAC_BANNED;
       LOG_ERR("NAC: Nodo %02x%02x autorizado por MAC pero falla Token.\n", 
               mac[6], mac[7]);
+      avisar_a_nodered(mac, "BANNED_TOKEN");
       return false; 
     }
     
@@ -156,6 +189,7 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
     entry->state = NAC_AUTHORIZED;
     entry->attempts = 0; // Resetear intentos al tener éxito
     LOG_INFO("NAC: Nodo autorizado [%02x%02x]\n", mac[6], mac[7]);
+    avisar_a_nodered(mac, "AUTHORIZED");
     return true;
   } else {
     // Si no está en RAM, incrementamos intentos
@@ -164,23 +198,25 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
     if(entry->attempts >= MAX_ATTEMPTS) {
       entry->state = NAC_BANNED;
       LOG_ERR("NAC: !!! BANNED !!! MAC %02x%02x excedio intentos.\n", mac[6], mac[7]);
+      avisar_a_nodered(mac, "BANNED_MAC");
       return false;
     }
 
     entry->state = NAC_PENDING;
     LOG_WARN("NAC: Desconocido (Intento %u/%u). Recargando...\n", entry->attempts, MAX_ATTEMPTS);
-    
     need_reload = true;
     process_poll(&contiki_ng_br);
     return false;
   }
 }
 
+
 /* =========================
  * CONTIKI PROCESS
  * ========================= */
+
 PROCESS(contiki_ng_br, "Contiki-NG Border Router NAC");
-AUTOSTART_PROCESSES(&contiki_ng_br);
+AUTOSTART_PROCESSES(&contiki_ng_br, &nac_coap_process);
 
 PROCESS_THREAD(contiki_ng_br, ev, data)
 {
@@ -209,5 +245,22 @@ PROCESS_THREAD(contiki_ng_br, ev, data)
     }
   }
 
+  PROCESS_END();
+}
+
+PROCESS_THREAD(nac_coap_process, ev, data) {
+  static coap_endpoint_t server_ep;
+  static coap_message_t request[1];
+  PROCESS_BEGIN();
+  
+  coap_endpoint_parse(SERVER_EP, strlen(SERVER_EP), &server_ep);
+
+  while(1) {
+    PROCESS_WAIT_EVENT_UNTIL(ev == PROCESS_EVENT_CONTINUE);
+    coap_init_message(request, COAP_TYPE_CON, COAP_POST, 0);
+    coap_set_header_uri_path(request, "/seguridad");
+    coap_set_payload(request, (uint8_t *)coap_payload, strlen(coap_payload));
+    COAP_BLOCKING_REQUEST(&server_ep, request, response_handler);
+  }
   PROCESS_END();
 }
