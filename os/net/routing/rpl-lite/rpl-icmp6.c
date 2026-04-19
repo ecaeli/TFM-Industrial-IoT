@@ -64,7 +64,7 @@
 #define RPL_DIO_PREFERENCE_MASK          0x07
 
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
-
+extern void nac_confirm_operative(const linkaddr_t *lladdr);
 extern bool border_router_on_dis(const uip_ipaddr_t *src, 
                                  const linkaddr_t *lladdr);
 /*---------------------------------------------------------------------------*/
@@ -162,7 +162,7 @@ dis_input(void)
     
   } else {
     // Si es false, el router ignora el DIS y no envía nada
-    LOG_WARN("NAC: Nodo no autorizado. DIS descartado silenciosamente.\n");
+    LOG_WARN("NAC: Nodo no autorizado.\n");
   }
 
   /* --- FIN BLOQUE NAC --- */
@@ -219,8 +219,7 @@ dio_input(void)
   uip_ipaddr_copy(&from, &UIP_IP_BUF->srcipaddr);
 
   /* --- VALIDAR TOKEN --- */
-  extern void nac_confirm_connection(const linkaddr_t *lladdr);
-  nac_confirm_connection((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
+  nac_confirm_operative((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
   /* ------------------- */
 
   buffer_length = uip_len - uip_l3_icmp_hdr_len;
@@ -625,6 +624,13 @@ dao_input(void)
 
   rpl_process_dao(&from, &dao);
 
+  /* --- INICIO NOTIFICACIÓN OPERATIVO --- */
+  // Si el lifetime es > 0, es un registro (si fuera 0 es que el nodo se va)
+  if(dao.lifetime > 0) {
+    LOG_INFO("NAC: Nodo confirmando recepcion de Token. Pasando a OPERATIVO.\n");
+    nac_confirm_operative((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
+  }
+  /* --- FIN NOTIFICACIÓN OPERATIVO --- */
   discard:
     uipbuf_clear();
 }
