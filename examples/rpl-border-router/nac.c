@@ -14,7 +14,6 @@
 #define SERVER_EP     "coap://[bbbb::1]"
 #define MAX_QUEUE     10
 
-/* --- Estructuras Internas --- */
 typedef struct {
   uip_ipaddr_t ip;
   uint8_t mac[8];
@@ -27,7 +26,6 @@ typedef struct {
   char payload[64];
 } coap_msg_t;
 
-/* --- Variables del Módulo --- */
 static coap_msg_t queue[MAX_QUEUE];
 static int q_head = 0, q_tail = 0;
 static struct stimer cooldown;
@@ -35,9 +33,12 @@ static nac_entry_t tracked_nodes[MAX_TRACKED];
 uint8_t whitelist_ram[MAX_WHITELIST][8];
 int nodes_count = 0;
 
+/* Definición de la variable compartida */
+bool need_reload = false;
+
 PROCESS(nac_coap_process, "NAC CoAP Notifier");
 
-/* --- Gestión de Cola CoAP --- */
+/* --- Tu lógica de COLA --- */
 void enqueue_msg(const uint8_t *mac, int st) {
   int next = (q_tail + 1) % MAX_QUEUE;
   if(next == q_head) {
@@ -52,7 +53,7 @@ void enqueue_msg(const uint8_t *mac, int st) {
   process_poll(&nac_coap_process);
 }
 
-/* --- Funciones de Whitelist --- */
+/* --- Tu lógica de WHITELIST --- */
 bool mac_en_whitelist(const uint8_t *mac) {
   for(int i = 0; i < nodes_count; i++) {
     if(memcmp(whitelist_ram[i], mac, 8) == 0) return true;
@@ -60,7 +61,7 @@ bool mac_en_whitelist(const uint8_t *mac) {
   return false;
 }
 
-void nac_cargar_whitelist(void) {
+void cargar_desde_txt(void) {
   FILE *f;
   char linea[25];
   LOG_INFO("NAC: Recargando whitelist...\n");
@@ -79,10 +80,14 @@ void nac_cargar_whitelist(void) {
     }
   }
   fclose(f);
-  LOG_INFO("NAC: Whitelist cargada con %d nodos\n", nodes_count);
+  if (nodes_count == 1 ){
+    LOG_INFO("NAC: Whitelist cargada con 1 nodo.\n");
+  }else{
+    LOG_INFO("NAC: Whitelist cargada con %d nodos\n", nodes_count);
+  }
 }
 
-/* --- Gestión de Entradas --- */
+/* --- Tu lógica de BUSQUEDA --- */
 static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
   for(int i=0; i<MAX_TRACKED; i++) {
     if(tracked_nodes[i].state != NAC_EMPTY && memcmp(tracked_nodes[i].mac, mac, 8) == 0) {
@@ -98,32 +103,30 @@ static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
   return NULL;
 }
 
-/* --- Inicialización --- */
-void nac_init(void) {
-  memset(tracked_nodes, 0, sizeof(tracked_nodes));
-  nac_cargar_whitelist();
-}
-
-/* --- Confirmación DAO (Operativo) --- */
 void nac_confirm_connection(const linkaddr_t *lladdr) {
-  if(lladdr == NULL) return;
   nac_entry_t *entry = get_entry(NULL, lladdr->u8);
+
   if(entry != NULL) {
+
     if(entry->state == NAC_EMPTY) memcpy(entry->mac, lladdr->u8, 8);
+
     if(mac_en_whitelist(lladdr->u8)) {
+
       if(entry->state != NAC_OPERATIVE) {
         entry->state = NAC_OPERATIVE;
         entry->token_errors = 0;
         LOG_INFO("NAC: Nodo %02x%02x OPERATIVO vía DAO (st:5)\n", lladdr->u8[6], lladdr->u8[7]);
         enqueue_msg(lladdr->u8, 5);
       }
+
     } else {
       LOG_WARN("NAC: Intento de DAO rechazado para %02x%02x\n", lladdr->u8[6], lladdr->u8[7]);
     }
   }
 }
 
-/* --- Core DIS (Control de Acceso) --- */
+
+/* --- Tu lógica CORE DIS --- */
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
   if(!stimer_expired(&cooldown)) return false;
   const uint8_t *mac = (lladdr != NULL) ? lladdr->u8 : NULL;
@@ -136,7 +139,6 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
 
   if(entry->state == NAC_AUTHORIZED) {
     entry->token_errors++;
-    LOG_WARN("NAC: Reintento DIS. Token(%u/%d)\n", entry->token_errors, MAX_ATTEMPTS);
     if(entry->token_errors >= MAX_ATTEMPTS) {
       entry->state = NAC_BANNED;
       enqueue_msg(mac, 4);
@@ -149,13 +151,11 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
     if(entry->state == NAC_EMPTY) {
         memcpy(entry->mac, mac, 8);
         entry->state = NAC_PENDING;
-        LOG_INFO("NAC: Nuevo nodo (st:1)\n");
         enqueue_msg(mac, 1);
-        stimer_set(&cooldown, 2);
+        stimer_set(&cooldown, 3);
     } else {
         if(mac_en_whitelist(mac)) {
             entry->state = NAC_AUTHORIZED;
-            LOG_INFO("NAC: MAC OK (st:2)\n");
             enqueue_msg(mac, 2);
             stimer_set(&cooldown, 2);
             return true;
@@ -168,12 +168,12 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
         }
     }
   }
-  need_reload = true;
-  process_poll(&contiki_ng_br);
+  
+  need_reload = true; 
   return false;
 }
 
-/* --- Handler y Proceso CoAP --- */
+/* --- PROCESO COAP (TU ORIGINAL) --- */
 static void response_handler(coap_message_t *response) {
   if(response == NULL) LOG_WARN("NAC: CoAP timeout\n");
   else LOG_INFO("NAC: ACK OK\n");

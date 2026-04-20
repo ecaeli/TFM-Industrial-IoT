@@ -7,7 +7,7 @@
 #include "sys/stimer.h"
 #include <stdbool.h>
 
-/* --- Estados del NAC (Tu base original) --- */
+/* --- Estados del NAC --- */
 typedef enum {
   NAC_EMPTY = 0,
   NAC_PENDING,
@@ -16,17 +16,16 @@ typedef enum {
   NAC_OPERATIVE
 } nac_state_t;
 
-/* --- Variables Globales Compartidas --- */
+/* --- Variables que border-router.c necesita ver --- */
 extern bool need_reload;
 extern struct process contiki_ng_br;
 
-/* --- Prototipos de Funciones --- */
-void nac_init(void);
-void nac_cargar_whitelist(void);
+/* --- Funciones que border-router.c llamará --- */
+void cargar_desde_txt(void);
 void nac_confirm_connection(const linkaddr_t *lladdr);
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr);
 
-/* --- Proceso CoAP --- */
+/* --- Proceso CoAP para el AUTOSTART --- */
 PROCESS_NAME(nac_coap_process);
 
 #endif /* NAC_H */

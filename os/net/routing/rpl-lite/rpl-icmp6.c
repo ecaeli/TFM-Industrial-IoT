@@ -218,10 +218,6 @@ dio_input(void)
 
   uip_ipaddr_copy(&from, &UIP_IP_BUF->srcipaddr);
 
-  /* --- VALIDAR TOKEN --- */
-  nac_confirm_connection((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
-  /* ------------------- */
-
   buffer_length = uip_len - uip_l3_icmp_hdr_len;
 
   if(buffer_length < 8 + sizeof(dio.dag_id)) {
