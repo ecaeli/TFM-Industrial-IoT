@@ -5,6 +5,7 @@ CONTIKI = ../..
 
 # Módulos necesarios
 MODULES += os/net/app-layer/coap
+PROJECT_SOURCEFILES += nac.c
 # Include RPL BR module
 include $(CONTIKI)/Makefile.dir-variables
 MODULES += $(CONTIKI_NG_SERVICES_DIR)/rpl-border-router
