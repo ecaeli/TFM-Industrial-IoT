@@ -43,14 +43,15 @@ res_get_handler(coap_message_t *request, coap_message_t *response, uint8_t *buff
   /* 2. Leer temperatura del sensor HDC1000 */
   int temperature = hdc_1000_sensor.value(0);
 
-  /* 3. Forzar formato JSON para facilitar la lectura en Node-RED */
-  coap_set_header_content_format(response, APPLICATION_JSON);
+  /* 3. Informar que enviamos texto plano (TEXT_PLAIN) para Node-RED */
+  coap_set_header_content_format(response, TEXT_PLAIN);
 
-  /* 4. Construir el JSON con el contador de secuencia (seq) */
-  /* Nota: Usamos comillas dobles (") para un JSON estándar compatible con Node-RED */
+  /* Versión optimizada: Texto plano (CSV) para evitar saturación */
+  /* Ejemplo de salida: "1,24.50" (solo ocupa unos 7-10 bytes) */
   snprintf((char *)buffer, COAP_MAX_CHUNK_SIZE, 
-           "{\"id\":\"LPSTK-01\",\"seq\":%d,\"temp\":%d.%02d}", 
-           sequence_counter, (temperature / 100), (temperature % 100));
+          "%d,%d.%02d", 
+          sequence_counter, (temperature / 100), (temperature % 100));
+    
 
   coap_set_payload(response, buffer, strlen((char *)buffer));
   coap_set_header_max_age(response, MAX_AGE);
