@@ -122,18 +122,18 @@ PROCESS_THREAD(er_example_server, ev, data)
   while(1) {
     PROCESS_WAIT_EVENT();
 
-    /* --- GESTIÓN DEL TEMPORIZADOR: Refresco del sensor --- */
+    /*//--- GESTIÓN DEL TEMPORIZADOR: Refresco del sensor 
     if(ev == PROCESS_EVENT_TIMER && data == &et) {
       #if PLATFORM_HAS_TEMPERATURE
-        /* Obligamos al hardware a realizar una conversión I2C */
+        // Obligamos al hardware a realizar una conversión I2C
         SENSORS_ACTIVATE(temperature_sensor);
         hdc_1000_sensor.value(0); 
         LOG_INFO("Refresco de sensor HDC1000 ejecutado\n");
       #endif
       
-      /* Reinicia el temporizador para que vuelva a dispararse en 5 seg */
+      // Reinicia el temporizador para que vuelva a dispararse en 5 seg
       etimer_reset(&et);
-    }
+    }*/
 
     /* --- GESTIÓN DE EVENTOS DE BOTÓN --- */
 #if PLATFORM_HAS_BUTTON

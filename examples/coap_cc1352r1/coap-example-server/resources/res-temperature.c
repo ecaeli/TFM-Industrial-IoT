@@ -9,7 +9,6 @@
 #include "coap-engine.h"
 #include "arch/dev/sensor/hdc1000-sensor.h"
 #include "dev/leds.h"
-#include "sys/clock.h"  
 
 /* --- Variables QoS --- */
 static uint32_t sequence_counter = 0;
@@ -35,7 +34,7 @@ PERIODIC_RESOURCE(res_temperature,
          NULL,
          NULL,
          NULL,
-         1000,
+         5000,
          res_periodic_handler);
 
 /* ------------------------------ */
@@ -55,11 +54,7 @@ res_get_handler(coap_message_t *request, coap_message_t *response,
   /* 2. Leer temperatura */
   int temperature = hdc_1000_sensor.value(0);
 
-  /* 3. Timestamp consistente */
-  uint32_t ticks = clock_time();
-  uint32_t timestamp_ms = (ticks * 1000) / CLOCK_SECOND;
-
-  /* 4. Leer formato solicitado */
+  /* 3. Leer formato solicitado */
   unsigned int accept = TEXT_PLAIN;
   coap_get_header_accept(request, &accept);
 
@@ -70,11 +65,10 @@ res_get_handler(coap_message_t *request, coap_message_t *response,
 
     /* Formato: seq,temp,timestamp */
     int len = snprintf((char *)buffer, preferred_size,
-            "%lu,%d.%02d,%lu",
+            "%lu,%d.%02d",
             (unsigned long)sequence_counter,
             (temperature / 100),
-            (temperature % 100),
-            (unsigned long)timestamp_ms);
+            (temperature % 100));
 
     coap_set_payload(response, buffer, len);
   }
@@ -85,11 +79,10 @@ res_get_handler(coap_message_t *request, coap_message_t *response,
     coap_set_header_content_format(response, APPLICATION_JSON);
 
     int len = snprintf((char *)buffer, preferred_size,
-             "{\"seq\":%lu,\"temp\":%d.%02d,\"ts\":%lu}",
+             "{\"seq\":%lu,\"temp\":%d.%02d}",
              (unsigned long)sequence_counter,
              (temperature / 100),
-             (temperature % 100),
-             (unsigned long)timestamp_ms);
+             (temperature % 100));
 
     coap_set_payload(response, buffer, len);
   }
