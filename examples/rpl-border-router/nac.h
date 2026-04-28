@@ -25,7 +25,4 @@ void cargar_desde_txt(void);
 void nac_confirm_connection(const linkaddr_t *lladdr);
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr);
 
-/* --- Proceso CoAP para el AUTOSTART --- */
-PROCESS_NAME(nac_coap_process);
-
 #endif /* NAC_H */
