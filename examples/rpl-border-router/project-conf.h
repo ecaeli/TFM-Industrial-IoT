@@ -50,8 +50,8 @@
 #define LOG_CONF_LEVEL_RPL                         LOG_LEVEL_DBG
 
 /*Específicamente para ver errores de paquetes descartados */
-#undef LOG_CONF_LEVEL_6LOWPAN
-#define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_DBG
+//#undef LOG_CONF_LEVEL_6LOWPAN
+//#define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_DBG
 
 /* Esto nos dirá si CoAP está rechazando el paquete por formato */
 #undef LOG_CONF_LEVEL_COAP

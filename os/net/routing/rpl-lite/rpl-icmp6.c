@@ -491,7 +491,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   LOG_INFO_6ADDR(addr);
   LOG_INFO_("\n");
 
-  /* --- INICIO INSERCIÓN TOKEN --- */
+  // --- INICIO INSERCIÓN TOKEN ---
   buffer[pos++] = RPL_OPTION_NAC_TOKEN; // Tipo
   buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
@@ -499,7 +499,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11}; //cambio para pruebas
   memcpy(&buffer[pos], token, 8);
   pos += 8;
-  /* --- FIN INSERCIÓN TOKEN --- */
+  //--- FIN INSERCIÓN TOKEN --- 
 
   uip_icmp6_send(addr, ICMP6_RPL, RPL_CODE_DIO, pos);
 }
@@ -620,13 +620,14 @@ dao_input(void)
 
   rpl_process_dao(&from, &dao);
 
-  /* --- INICIO NOTIFICACIÓN OPERATIVO --- */
+
+  //--- INICIO NOTIFICACIÓN OPERATIVO 
   // Si el lifetime es > 0, es un registro (si fuera 0 es que el nodo se va)
   if(dao.lifetime > 0) {
     LOG_INFO("NAC: Nodo confirmando recepcion de Token. Pasando a OPERATIVO.\n");
     nac_confirm_connection((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
   }
-  /* --- FIN NOTIFICACIÓN OPERATIVO --- */
+  //--- FIN NOTIFICACIÓN OPERATIVO --- 
   discard:
     uipbuf_clear();
 }
