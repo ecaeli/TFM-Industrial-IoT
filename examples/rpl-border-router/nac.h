@@ -24,5 +24,6 @@ extern struct process contiki_ng_br;
 void cargar_desde_txt(void);
 void nac_confirm_connection(const linkaddr_t *lladdr);
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr);
+bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac);
 
 #endif /* NAC_H */
