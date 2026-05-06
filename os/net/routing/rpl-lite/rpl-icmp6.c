@@ -622,12 +622,33 @@ dao_input(void)
 
 
   //--- INICIO NOTIFICACIÓN OPERATIVO 
-  // Si el lifetime es > 0, es un registro (si fuera 0 es que el nodo se va)
+  // Si el lifetime es > 0, es un registro (si fuera 0 es que el nodo se va) 
   if(dao.lifetime > 0) {
-    LOG_INFO("NAC: Nodo confirmando recepcion de Token. Pasando a OPERATIVO.\n");
-    nac_confirm_connection((const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER));
+    /* IMPORTANTE: No usamos packetbuf_addr(PACKETBUF_ADDR_SENDER) 
+       porque eso nos daría la MAC del "padre" (el repetidor).
+       Usamos la IP del prefijo del DAO para reconstruir la MAC del originador real.
+    */
+    linkaddr_t origin_mac;
+    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix) + 8, 8);
+
+    /* Llamamos a tu función de nac.c. 
+       Como el nodo ya está enviando un DAO, si está en la whitelist, 
+       esta función devolverá 'true' y actualizará el estado a OPERATIVO.
+    */
+    if(border_router_on_dis(&dao.prefix, &origin_mac)) {
+      LOG_INFO("NAC: Nodo autorizado confirmado via DAO. Finalizando conexion.\n");
+      nac_confirm_connection(&origin_mac);
+    } else {
+      /* Si llegamos aquí, el nodo intentó colarse por un salto intermedio 
+         pero no está en la whitelist.
+      */
+      LOG_WARN("NAC: Bloqueado registro DAO de nodo intruso: ");
+      LOG_WARN_6ADDR(&dao.prefix);
+      LOG_WARN_("\n");
+    }
   }
   //--- FIN NOTIFICACIÓN OPERATIVO --- 
+
   discard:
     uipbuf_clear();
 }
