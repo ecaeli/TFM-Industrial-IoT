@@ -73,6 +73,14 @@ uip_ds6_nbr_t *
 rpl_icmp6_update_nbr_table(uip_ipaddr_t *from, nbr_table_reason_t reason, void *data)
 {
   uip_ds6_nbr_t *nbr;
+  const linkaddr_t *lladdr = (const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER);
+  /* --- FIX: NAC preventivo antes de ocupar memoria --- */
+  // Si no es el Border Router, o si el nodo no está autorizado, no lo agregamos
+  if(!border_router_on_dis(from, lladdr)) {
+    LOG_ERR("NAC: Bloqueando inserción de vecino no autorizado en la caché.\n");
+    return NULL; // Salimos sin tocar la tabla de vecinos
+  }
+  /* -------------------------------------------------------------- */
 
   if((nbr = uip_ds6_nbr_lookup(from)) == NULL) {
     if((nbr = uip_ds6_nbr_add(from, (uip_lladdr_t *)
