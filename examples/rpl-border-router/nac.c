@@ -10,15 +10,13 @@
 #define MAX_TRACKED   20
 #define MAX_ATTEMPTS  3
 
-// Modificado: Eliminamos SERVER_EP y la estructura de cola CoAP que causaba saturación
-
 typedef struct {
   uip_ipaddr_t ip;
   uint8_t mac[8];
   nac_state_t state;
   uint8_t attempts;
   uint8_t token_errors;
-  clock_time_t last_dis_time; // Modificado: Timer individual por nodo para evitar Bug 2
+  clock_time_t last_dis_time; 
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
@@ -27,7 +25,6 @@ int nodes_count = 0;
 
 bool need_reload = false;
 
-// Modificado: Ya no necesitamos el proceso nac_coap_process, lo eliminamos para liberar RAM
 
 /* --- Lógica de impresión JSON para Node-RED --- */
 // Modificado: Nueva función ligera que imprime directamente al log del sistema
@@ -37,7 +34,7 @@ void log_nac_json(const uint8_t *mac, int st) {
   fflush(stdout); // Modificado: Forzamos la escritura inmediata para tiempo real en Node-RED
 }
 
-/* --- Tu lógica de WHITELIST (Sin cambios) --- */
+/* --- Identificación de MAC en la lista blanca --- */
 bool mac_en_whitelist(const uint8_t *mac) {
   for(int i = 0; i < nodes_count; i++) {
     if(memcmp(whitelist_ram[i], mac, 8) == 0) return true;
@@ -45,7 +42,7 @@ bool mac_en_whitelist(const uint8_t *mac) {
   return false;
 }
 
-/* --- Cargar desde TXT (Sin cambios relevantes) --- */
+/* --- Cargar macs desde txt --- */
 void cargar_desde_txt(void) {
   FILE *f;
   char linea[25];
@@ -84,7 +81,7 @@ static nac_entry_t* get_entry(const uip_ipaddr_t *ip, const uint8_t *mac) {
   return NULL;
 }
 
-/* --- Confirmación de conexión (DAO) --- */
+/* --- Confirmación de conexión (dao input) --- */
 void nac_confirm_connection(const linkaddr_t *lladdr) {
   nac_entry_t *entry = get_entry(NULL, lladdr->u8);
   if(entry != NULL) {
@@ -100,35 +97,8 @@ void nac_confirm_connection(const linkaddr_t *lladdr) {
   }
 }
 
-/* --- Añadir función para detectar intrusos en el DAO --- */
 
-bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac) {
-  if(mac == NULL || prefix == NULL) return false;
-
-  // 1. CORRECCIÓN DE TRAZA: Invertir el bit Universal/Local (bit 7 del primer byte)
-  // Esto recupera la MAC real 0012... a partir del formato IPv6 0212...
-  mac->u8[0] ^= 0x02; 
-
-  // 2. BUSCAR EL NODO
-  if(mac_en_whitelist(mac->u8)) {
-    LOG_INFO("TRAZA: DAO autorizado para %02x%02x%02x...\n", mac->u8[5], mac->u8[6], mac->u8[7]);
-    
-    // Si está en la lista, lo confirmamos como OPERATIVO (esto enviará el st:5)
-    nac_confirm_connection(mac);
-    return true;
-  } else {
-    // Si NO está en la lista, reportamos el baneo (st:3) para trazabilidad total
-    LOG_WARN("TRAZA: DAO rechazado para ");
-    LOG_WARN_6ADDR(prefix);
-    LOG_WARN_(" (No esta en la lista)\n");
-    
-    log_nac_json(mac->u8, 3); // Enviamos "Baneo MAC" a Node-RED
-    return false;
-  }
-}
-
-
-/* --- Lógica CORE DIS (Resuelve Bug 1, 2, 3 y 4) --- */
+/* --- Validación DIS (dis input) --- */
 bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
   const uint8_t *mac = (lladdr != NULL) ? lladdr->u8 : NULL;
   if(mac == NULL) return false;
@@ -177,4 +147,26 @@ bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr) {
   return false;
 }
 
-// Modificado: Eliminamos por completo el response_handler y el nac_coap_process
+
+/* --- Validación DAO (dao input)--- */
+bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac) {
+  if(mac == NULL || prefix == NULL) return false;
+  mac->u8[0] ^= 0x02; 
+
+  // BUSCAR EL NODO
+  if(mac_en_whitelist(mac->u8)) {
+    LOG_INFO("NAC validación DAO: DAO autorizado para %02x%02x%02x...\n", mac->u8[5], mac->u8[6], mac->u8[7]);
+    
+    // Si está en la lista, lo confirmamos como OPERATIVO (esto enviará el st:5)
+    nac_confirm_connection(mac);
+    return true;
+  } else {
+    // Si NO está en la lista, reportamos el baneo (st:3) para trazabilidad total
+    LOG_WARN("NAC validación DAO: DAO rechazado para ");
+    LOG_WARN_6ADDR(prefix);
+    LOG_WARN_(" (No esta en la lista)\n");
+    
+    log_nac_json(mac->u8, 3); // Enviamos "Baneo MAC" a Node-RED
+    return false;
+  }
+}

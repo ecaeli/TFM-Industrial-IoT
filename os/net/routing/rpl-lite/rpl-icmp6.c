@@ -1,49 +1,3 @@
-/*
- * Copyright (c) 2010, Swedish Institute of Computer Science.
- * All rights reserved.
- *
- * Redistribution and use in source and binary forms, with or without
- * modification, are permitted provided that the following conditions
- * are met:
- * 1. Redistributions of source code must retain the above copyright
- *    notice, this list of conditions and the following disclaimer.
- * 2. Redistributions in binary form must reproduce the above copyright
- *    notice, this list of conditions and the following disclaimer in the
- *    documentation and/or other materials provided with the distribution.
- * 3. Neither the name of the Institute nor the names of its contributors
- *    may be used to endorse or promote products derived from this software
- *    without specific prior written permission.
- *
- * THIS SOFTWARE IS PROVIDED BY THE INSTITUTE AND CONTRIBUTORS ``AS IS'' AND
- * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
- * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
- * ARE DISCLAIMED.  IN NO EVENT SHALL THE INSTITUTE OR CONTRIBUTORS BE LIABLE
- * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
- * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
- * OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
- * HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
- * LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
- * OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
- * SUCH DAMAGE.
- *
- * This file is part of the Contiki operating system.
- *
- */
-
-/**
- * \addtogroup rpl-lite
- * @{
- *
- * \file
- *         ICMP6 I/O for RPL control messages.
- *
- * \author Joakim Eriksson <joakime@sics.se>, Nicolas Tsiftes <nvt@sics.se>,
- * Simon Duquennoy <simon.duquennoy@inria.fr>
- * Contributors: Niclas Finne <nfi@sics.se>, Joel Hoglund <joel@sics.se>,
- *               Mathieu Pouillot <m.pouillot@watteco.com>,
- *               George Oikonomou <oikonomou@users.sourceforge.net> (multicast)
- */
-
 #include "net/routing/rpl-lite/rpl.h"
 #include "net/ipv6/uip-icmp6.h"
 #include "net/packetbuf.h"
@@ -62,11 +16,13 @@
 #define RPL_DIO_MOP_SHIFT                3
 #define RPL_DIO_MOP_MASK                 0x38
 #define RPL_DIO_PREFERENCE_MASK          0x07
-
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
-extern void nac_confirm_connection(const linkaddr_t *lladdr);
+
+/* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
 extern bool border_router_on_dis(const uip_ipaddr_t *src, 
                                  const linkaddr_t *lladdr);
+extern bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac);
+
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -145,18 +101,17 @@ dis_input(void)
   LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
   LOG_INFO_("\n");
 
-/* --- INICIO BLOQUE NAC --- */
+/* --- NAC: Validación DIS --- 
+útil para conexiones directas con el border router*/
   
-  // 1. Obtenemos la IP de origen del buffer IPv6
+  //Obtenemos la IP de origen del buffer IPv6
   const uip_ipaddr_t *src = &UIP_IP_BUF->srcipaddr;
-  
-  // 2. //modificado: Usamos la forma alternativa universal (rápida y segura)
   const linkaddr_t *lladdr = (const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER);
 
-  // 3. //modificado: Condicionamos la respuesta de RPL al veredicto del NAC
+  // Condicionamos la respuesta de RPL al veredicto del NAC
   if(border_router_on_dis(src, lladdr)) {
     LOG_INFO("NAC: Nodo autorizado. Respondiendo con DIO...\n");
-    
+  
     // Solo si border_router_on_dis devuelve true, ejecutamos el proceso normal
     rpl_process_dis(&UIP_IP_BUF->srcipaddr, uip_is_addr_mcast(&UIP_IP_BUF->destipaddr));
     
@@ -165,8 +120,7 @@ dis_input(void)
     LOG_WARN("NAC: Nodo no autorizado.\n");
   }
 
-  /* --- FIN BLOQUE NAC --- */
-
+  /* --- Fin validación DIS --- */
   discard:
     uipbuf_clear();
 }
@@ -492,6 +446,8 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   LOG_INFO_("\n");
 
   // --- INICIO INSERCIÓN TOKEN ---
+  /* Se utiliza para decirle a los nodos que el border router es seguro
+  después de escuchar su DIS */
   buffer[pos++] = RPL_OPTION_NAC_TOKEN; // Tipo
   buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
@@ -621,33 +577,24 @@ dao_input(void)
   rpl_process_dao(&from, &dao);
 
 
-  //--- INICIO NOTIFICACIÓN OPERATIVO 
-  // Si el lifetime es > 0, es un registro (si fuera 0 es que el nodo se va) 
+  //--- NAC: Validacion de DAO
+  /*Se implementa para que los nodos que intentan conectarse por multihop
+   también sean analizados*/
   if(dao.lifetime > 0) {
-    /* IMPORTANTE: No usamos packetbuf_addr(PACKETBUF_ADDR_SENDER) 
-       porque eso nos daría la MAC del "padre" (el repetidor).
-       Usamos la IP del prefijo del DAO para reconstruir la MAC del originador real.
-    */
     linkaddr_t origin_mac;
-    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix) + 8, 8);
+    // Extraemos la MAC del identificador de interfaz de la IP (bytes 8 al 15)
+    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix)t + 8, 8);
 
-    /* Llamamos a tu función de nac.c. 
-       Como el nodo ya está enviando un DAO, si está en la whitelist, 
-       esta función devolverá 'true' y actualizará el estado a OPERATIVO.
-    */
-    if(border_router_on_dis(&dao.prefix, &origin_mac)) {
-      LOG_INFO("NAC: Nodo autorizado confirmado via DAO. Finalizando conexion.\n");
-      nac_confirm_connection(&origin_mac);
-    } else {
-      /* Si llegamos aquí, el nodo intentó colarse por un salto intermedio 
-         pero no está en la whitelist.
-      */
-      LOG_WARN("NAC: Bloqueado registro DAO de nodo intruso: ");
-      LOG_WARN_6ADDR(&dao.prefix);
-      LOG_WARN_("\n");
+    // DELEGACIÓN: El módulo NAC decide si la traza es válida o no
+    if(!nac_validate_dao(&dao.prefix, &origin_mac)) {
+      LOG_ERR("NAC: Registro denegado. Enviando NACK al intruso.\n");
+      
+      // Enviamos el rechazo oficial de RPL para que el nodo no se quede en el limbo
+      rpl_icmp6_dao_ack_output(&from, dao.sequence, RPL_DAO_ACK_UNABLE_TO_ACCEPT);
+      goto discard;
     }
   }
-  //--- FIN NOTIFICACIÓN OPERATIVO --- 
+  //--- Fin validación DAO  --- 
 
   discard:
     uipbuf_clear();
