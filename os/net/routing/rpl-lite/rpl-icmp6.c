@@ -574,27 +574,32 @@ dao_input(void)
   LOG_INFO_6ADDR(&dao.parent_addr);
   LOG_INFO_(" \n");
 
-  rpl_process_dao(&from, &dao);
-
-
+  
   //--- NAC: Validacion de DAO
-  /*Se implementa para que los nodos que intentan conectarse por multihop
-   también sean analizados*/
+  /* Se implementa para que los nodos que intentan conectarse
+  * por multihop también sean analizados ANTES de procesar el DAO
+  */
   if(dao.lifetime > 0) {
-    linkaddr_t origin_mac;
-    // Extraemos la MAC del identificador de interfaz de la IP (bytes 8 al 15)
-    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix)t + 8, 8);
 
-    // DELEGACIÓN: El módulo NAC decide si la traza es válida o no
+    linkaddr_t origin_mac;
+
+    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix) + 8, 8);
+
     if(!nac_validate_dao(&dao.prefix, &origin_mac)) {
-      LOG_ERR("NAC: Registro denegado. Enviando NACK al intruso.\n");
-      
-      // Enviamos el rechazo oficial de RPL para que el nodo no se quede en el limbo
-      rpl_icmp6_dao_ack_output(&from, dao.sequence, RPL_DAO_ACK_UNABLE_TO_ACCEPT);
+
+      LOG_ERR("NAC: Acceso denegado. Intruso bloqueado.\n");
+
+      rpl_icmp6_dao_ack_output(
+        &from,
+        dao.sequence,
+        RPL_DAO_ACK_UNABLE_TO_ACCEPT
+      );
       goto discard;
     }
   }
-  //--- Fin validación DAO  --- 
+  //--- Fin validación DAO ---
+
+  rpl_process_dao(&from, &dao);
 
   discard:
     uipbuf_clear();
