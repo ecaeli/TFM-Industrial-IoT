@@ -27,7 +27,7 @@ typedef struct {
   nac_state_t last_state;
   uint8_t dis_spam_count;
   clock_time_t last_dis_seen;
-
+  bool token_failed;
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
@@ -164,6 +164,18 @@ nac_validate_dis_input(const uip_ipaddr_t *src)
   e = get_entry(mac);
   if(!e) return false;
 
+  /* --- BLOQUEO CRÍTICO: Persistencia de Alerta --- */
+  if(e->token_failed) {
+      /* Si el nodo ya falló el token, no dejamos que pase a ningún otro estado */
+      if(e->last_state != 4) {
+        e->state = 4;
+        e->last_state = 4;
+        log_nac_json(mac, 4);
+      LOG_ERR("NAC: Nodo %02x%02x bloqueado por token inválido.\n", mac[6], mac[7]);
+    }
+    return false; 
+  }
+
   clock_time_t now = clock_time();
 
   if(e->last_dis_seen &&
@@ -183,23 +195,28 @@ nac_validate_dis_input(const uip_ipaddr_t *src)
 
   if(e->state == NAC_BANNED) return false;
   if(e->state == NAC_OPERATIVE) return true;
-
   if(e->state == NAC_AUTHORIZED) {
-    log_nac_json(mac, 2);
+    if(e->last_state != NAC_AUTHORIZED) {
+      log_nac_json(mac, 2);
+      e->last_state = NAC_AUTHORIZED;
+    }
     return true;
   }
 
   if(e->state == NAC_EMPTY || e->state == NAC_PENDING) {
-
     if(e->state == NAC_EMPTY) {
       e->state = NAC_PENDING;
-      log_nac_json(mac, 1);
-
+      if(e->last_state != NAC_PENDING) {
+        log_nac_json(mac, 1);
+        e->last_state = NAC_PENDING;
+      }
     } else if(mac_en_whitelist(mac)) {
       e->state = NAC_AUTHORIZED;
-      log_nac_json(mac, 2);
+      if(e->last_state != NAC_AUTHORIZED) {
+        log_nac_json(mac, 2);
+        e->last_state = NAC_AUTHORIZED;
+      }
       return true;
-
     } else {
       if(++e->attempts >= MAX_ATTEMPTS) {
         e->state = NAC_BANNED;
@@ -224,6 +241,15 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
   if(!e) return false;
 
   if(e->state == NAC_BANNED) return false;
+  
+  /* Token inválido reportado previamente */
+  if(e->token_failed) {
+
+    LOG_WARN("NAC: Nodo %02x%02x bloqueado por token invalido.\n",
+            mac[6], mac[7]);
+
+    return false;
+  }
 
   if(!mac_en_whitelist(mac)) {
     e->state = NAC_BANNED;
@@ -231,31 +257,28 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
     return false;
   }
 
-  e->state = NAC_OPERATIVE;
-  log_nac_json(mac, 5);
+  if(e->state != NAC_OPERATIVE) {
+    e->state = NAC_OPERATIVE;
+    e->last_state = NAC_OPERATIVE;
+    log_nac_json(mac, 5);
+  }
 
   return true;
 }
 
 void nac_handle_security_alert(const uint8_t *mac) {
-  /* 1. FILTRO DE SEGURIDAD: ¿Es un nodo conocido? */
-  if(!mac_en_whitelist(mac)) {
-    // Si no está en la whitelist, ignoramos la alerta para evitar ataques DoS o errores
-    printf("NAC: Alerta ignorada. El nodo %02x%02x no está autorizado.\n", mac[6], mac[7]);
-    return; 
-  }
+  if(!mac_en_whitelist(mac)) return;
 
-  /* 2. Si es un nodo legítimo, buscamos su entrada */
   nac_entry_t *e = get_entry(mac);
   
   if(e != NULL) {
-    // Actualizamos a st:4 (Alerta de Seguridad confirmada)
-    e->state = 4;
-    
-    // Notificamos a Node-RED
-    log_nac_json(mac, 4);
-    
-    printf("NAC: ALERTA VALIDADA. Nodo %02x%02x reporta posible Rogue Root (st:4).\n", 
-           mac[6], mac[7]);
+    /* Si el estado cambia a fallido, notificamos una sola vez */
+    if(!e->token_failed) {
+      e->token_failed = true;
+      e->state = 4;
+      e->last_state = 4; // Marcamos que el último estado enviado fue el 4
+      log_nac_json(mac, 4);
+      printf("NAC: ALERTA VALIDADA. Nodo %02x%02x en st=4.\n", mac[6], mac[7]);
+    }
   }
 }
