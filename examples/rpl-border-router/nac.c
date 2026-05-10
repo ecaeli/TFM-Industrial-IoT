@@ -25,8 +25,6 @@ typedef struct {
   uint8_t attempts;
   clock_time_t last_dis_time;
   nac_state_t last_state;
-
-  /* 🔥 NUEVO */
   uint8_t dis_spam_count;
   clock_time_t last_dis_seen;
 
@@ -168,13 +166,11 @@ nac_validate_dis_input(const uip_ipaddr_t *src)
 
   clock_time_t now = clock_time();
 
-  /* 🔥 SOLUCIÓN 1: rate limit fuerte DIS */
   if(e->last_dis_seen &&
      (now - e->last_dis_seen) < CLOCK_SECOND * DIS_RATE_LIMIT_SEC) {
 
     e->dis_spam_count++;
 
-    /* 🔥 silencio progresivo */
     if(e->dis_spam_count > DIS_SILENCE_AFTER) {
       return false; // ni log ni procesar
     }
@@ -236,9 +232,30 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
   }
 
   e->state = NAC_OPERATIVE;
-
-  /* ÚNICO punto de log del evento */
   log_nac_json(mac, 5);
 
   return true;
+}
+
+void nac_handle_security_alert(const uint8_t *mac) {
+  /* 1. FILTRO DE SEGURIDAD: ¿Es un nodo conocido? */
+  if(!mac_en_whitelist(mac)) {
+    // Si no está en la whitelist, ignoramos la alerta para evitar ataques DoS o errores
+    printf("NAC: Alerta ignorada. El nodo %02x%02x no está autorizado.\n", mac[6], mac[7]);
+    return; 
+  }
+
+  /* 2. Si es un nodo legítimo, buscamos su entrada */
+  nac_entry_t *e = get_entry(mac);
+  
+  if(e != NULL) {
+    // Actualizamos a st:4 (Alerta de Seguridad confirmada)
+    e->state = 4;
+    
+    // Notificamos a Node-RED
+    log_nac_json(mac, 4);
+    
+    printf("NAC: ALERTA VALIDADA. Nodo %02x%02x reporta posible Rogue Root (st:4).\n", 
+           mac[6], mac[7]);
+  }
 }

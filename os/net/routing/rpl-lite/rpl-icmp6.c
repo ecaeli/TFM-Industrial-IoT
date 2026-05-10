@@ -20,7 +20,19 @@
 
 /* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
 extern bool nac_validate_dis_input(const uip_ipaddr_t *src);
-extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix, linkaddr_t *mac);
+extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix);
+extern bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
+extern void nac_handle_security_alert(const uint8_t *mac);
+/* Definición del código de mensaje (debalert(const uint8_t *mac);
+extern e coincidir con el del nodo) */
+#define ICMP6_NAC_ALERT 150 // O el número que hayas asignado
+
+/* Prototipo del handler */
+static void nac_alert_input(void);
+
+/* Registro del handler de ICMPv6 */
+UIP_ICMP6_HANDLER(nac_alert_handler, ICMP6_NAC_ALERT, 0, nac_alert_input);
+
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -179,7 +191,7 @@ dio_input(void)
     goto discard;
   }
 
-  /* Process the DIO base option. */
+  /* Process the DIO base option. */    
   i = 0;
   buffer = UIP_ICMP_PAYLOAD;
 
@@ -451,7 +463,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
   // Aquí calcularemos el HMAC real más adelante
-  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11}; //cambio para pruebas
+  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x09}; //cambio para pruebas
   memcpy(&buffer[pos], token, 8);
   pos += 8;
   //--- FIN INSERCIÓN TOKEN --- 
@@ -580,9 +592,7 @@ dao_input(void)
   */
   if(dao.lifetime > 0) {
 
-    linkaddr_t origin_mac;
-
-    if(!nac_validate_dao_input(&dao.prefix, &origin_mac)) {
+    if(!nac_validate_dao_input(&dao.prefix)) {
 
       LOG_ERR("NAC: Acceso denegado. Intruso bloqueado.\n");
 
@@ -595,7 +605,6 @@ dao_input(void)
       goto discard;
     }
   }
-  //--- Fin validación DAO ---
   //--- Fin validación DAO ---
 
   rpl_process_dao(&from, &dao);
@@ -744,10 +753,38 @@ rpl_icmp6_init()
   uip_icmp6_register_input_handler(&dis_handler);
   uip_icmp6_register_input_handler(&dio_handler);
   uip_icmp6_register_input_handler(&dao_handler);
+
+  uip_icmp6_register_input_handler(&nac_alert_handler);
 #if RPL_WITH_DAO_ACK
   uip_icmp6_register_input_handler(&dao_ack_handler);
 #endif /* RPL_WITH_DAO_ACK */
 }
+
+static void
+nac_alert_input(void)
+{
+  uint8_t mac[8];
+  
+  /* 1. Extraer la MAC directamente de la IP de origen del paquete */
+  /* Esto garantiza que la MAC sea real y coincida con el formato de la whitelist */
+  if(!nac_get_mac_from_ip(&UIP_IP_BUF->srcipaddr, mac)) {
+    LOG_ERR("NAC: Error al derivar MAC desde la IP de la alerta\n");
+    goto discard;
+  }
+
+  /* 2. Llamada al motor NAC (que ahora validará contra la whitelist primero) */
+  nac_handle_security_alert(mac);
+
+  /* 3. Log informativo usando la IP de origen */
+  LOG_WARN("NAC: Alert 150 recibida de ");
+  LOG_WARN_6ADDR(&UIP_IP_BUF->srcipaddr);
+  LOG_WARN_(" -> Delegada al motor NAC\n");
+
+discard:
+  /* 4. Liberar buffer */
+  uipbuf_clear();
+}
+
 /*---------------------------------------------------------------------------*/
 
 /** @}*/
