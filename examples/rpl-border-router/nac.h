@@ -4,7 +4,6 @@
 #include "contiki.h"
 #include "net/linkaddr.h"
 #include "net/ipv6/uip.h"
-#include "sys/stimer.h"
 #include <stdbool.h>
 
 /* --- Estados del NAC --- */
@@ -16,14 +15,18 @@ typedef enum {
   NAC_OPERATIVE
 } nac_state_t;
 
-/* --- Variables que border-router.c necesita ver --- */
+/* --- Variables globales --- */
 extern bool need_reload;
-extern struct process contiki_ng_br;
 
-/* --- Funciones que border-router.c llamará --- */
+/* --- API NAC --- */
 void cargar_desde_txt(void);
+
+/* identidad del nodo */
+bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
+
+/* control NAC */
+bool border_router_on_dis(const uip_ipaddr_t *src);
+bool nac_validate_dao(const uip_ipaddr_t *prefix);
 void nac_confirm_connection(const linkaddr_t *lladdr);
-bool border_router_on_dis(const uip_ipaddr_t *src, const linkaddr_t *lladdr);
-bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac);
 
 #endif /* NAC_H */

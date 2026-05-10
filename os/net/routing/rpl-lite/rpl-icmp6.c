@@ -19,10 +19,8 @@
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
 
 /* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
-extern bool border_router_on_dis(const uip_ipaddr_t *src, 
-                                 const linkaddr_t *lladdr);
+extern bool border_router_on_dis(const uip_ipaddr_t *src);
 extern bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac);
-
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -73,12 +71,10 @@ uip_ds6_nbr_t *
 rpl_icmp6_update_nbr_table(uip_ipaddr_t *from, nbr_table_reason_t reason, void *data)
 {
   uip_ds6_nbr_t *nbr;
-  const linkaddr_t *lladdr = (const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER);
-  /* --- FIX: NAC preventivo antes de ocupar memoria --- */
-  // Si no es el Border Router, o si el nodo no está autorizado, no lo agregamos
-  if(!border_router_on_dis(from, lladdr)) {
-    LOG_ERR("NAC: Bloqueando inserción de vecino no autorizado en la caché.\n");
-    return NULL; // Salimos sin tocar la tabla de vecinos
+  
+  /* --- NAC preventivo antes de ocupar memoria --- */
+  if(!border_router_on_dis(from)) {
+     LOG_INFO("NAC: nodo no autorizado aún.\n");
   }
   /* -------------------------------------------------------------- */
 
@@ -109,22 +105,24 @@ dis_input(void)
   LOG_INFO_6ADDR(&UIP_IP_BUF->srcipaddr);
   LOG_INFO_("\n");
 
-/* --- NAC: Validación DIS --- 
-útil para conexiones directas con el border router*/
+  /* --- NAC: Validación DIS --- 
+  útil para conexiones directas con el border router*/
   
-  //Obtenemos la IP de origen del buffer IPv6
+  /* IPv6 origen */
   const uip_ipaddr_t *src = &UIP_IP_BUF->srcipaddr;
-  const linkaddr_t *lladdr = (const linkaddr_t *)packetbuf_addr(PACKETBUF_ADDR_SENDER);
 
-  // Condicionamos la respuesta de RPL al veredicto del NAC
-  if(border_router_on_dis(src, lladdr)) {
+  /* NAC decide si responder */
+  if(border_router_on_dis(src)) {
+
     LOG_INFO("NAC: Nodo autorizado. Respondiendo con DIO...\n");
-  
-    // Solo si border_router_on_dis devuelve true, ejecutamos el proceso normal
-    rpl_process_dis(&UIP_IP_BUF->srcipaddr, uip_is_addr_mcast(&UIP_IP_BUF->destipaddr));
-    
+
+    rpl_process_dis(
+      &UIP_IP_BUF->srcipaddr,
+      uip_is_addr_mcast(&UIP_IP_BUF->destipaddr)
+    );
+
   } else {
-    // Si es false, el router ignora el DIS y no envía nada
+
     LOG_WARN("NAC: Nodo no autorizado.\n");
   }
 
@@ -591,8 +589,6 @@ dao_input(void)
 
     linkaddr_t origin_mac;
 
-    memcpy(origin_mac.u8, ((uint8_t *)&dao.prefix) + 8, 8);
-
     if(!nac_validate_dao(&dao.prefix, &origin_mac)) {
 
       LOG_ERR("NAC: Acceso denegado. Intruso bloqueado.\n");
@@ -602,9 +598,11 @@ dao_input(void)
         dao.sequence,
         RPL_DAO_ACK_UNABLE_TO_ACCEPT
       );
+
       goto discard;
     }
   }
+  //--- Fin validación DAO ---
   //--- Fin validación DAO ---
 
   rpl_process_dao(&from, &dao);
