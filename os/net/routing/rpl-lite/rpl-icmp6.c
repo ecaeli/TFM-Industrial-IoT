@@ -19,8 +19,8 @@
 #define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
 
 /* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
-extern bool border_router_on_dis(const uip_ipaddr_t *src);
-extern bool nac_validate_dao(const uip_ipaddr_t *prefix, linkaddr_t *mac);
+extern bool nac_validate_dis_input(const uip_ipaddr_t *src);
+extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix, linkaddr_t *mac);
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -71,13 +71,6 @@ uip_ds6_nbr_t *
 rpl_icmp6_update_nbr_table(uip_ipaddr_t *from, nbr_table_reason_t reason, void *data)
 {
   uip_ds6_nbr_t *nbr;
-  
-  /* --- NAC preventivo antes de ocupar memoria --- */
-  if(!border_router_on_dis(from)) {
-     LOG_INFO("NAC: nodo no autorizado aún.\n");
-  }
-  /* -------------------------------------------------------------- */
-
   if((nbr = uip_ds6_nbr_lookup(from)) == NULL) {
     if((nbr = uip_ds6_nbr_add(from, (uip_lladdr_t *)
                               packetbuf_addr(PACKETBUF_ADDR_SENDER),
@@ -112,7 +105,7 @@ dis_input(void)
   const uip_ipaddr_t *src = &UIP_IP_BUF->srcipaddr;
 
   /* NAC decide si responder */
-  if(border_router_on_dis(src)) {
+  if(nac_validate_dis_input(src)) {
 
     LOG_INFO("NAC: Nodo autorizado. Respondiendo con DIO...\n");
 
@@ -589,7 +582,7 @@ dao_input(void)
 
     linkaddr_t origin_mac;
 
-    if(!nac_validate_dao(&dao.prefix, &origin_mac)) {
+    if(!nac_validate_dao_input(&dao.prefix, &origin_mac)) {
 
       LOG_ERR("NAC: Acceso denegado. Intruso bloqueado.\n");
 

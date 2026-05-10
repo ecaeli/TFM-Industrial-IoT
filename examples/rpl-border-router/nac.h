@@ -25,8 +25,6 @@ void cargar_desde_txt(void);
 bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
 
 /* control NAC */
-bool border_router_on_dis(const uip_ipaddr_t *src);
-bool nac_validate_dao(const uip_ipaddr_t *prefix);
-void nac_confirm_connection(const linkaddr_t *lladdr);
-
+bool nac_validate_dis_input(const uip_ipaddr_t *src);
+bool nac_validate_dao_input(const uip_ipaddr_t *prefix);
 #endif /* NAC_H */

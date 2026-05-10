@@ -12,6 +12,10 @@
 #define MAX_TRACKED   20
 #define MAX_ATTEMPTS  3
 
+/* 🔥 NUEVO: anti-spam DIS */
+#define DIS_RATE_LIMIT_SEC 10
+#define DIS_SILENCE_AFTER  5
+
 /*---------------------------------------------------------------------------*/
 /* Estado interno */
 /*---------------------------------------------------------------------------*/
@@ -20,6 +24,12 @@ typedef struct {
   nac_state_t state;
   uint8_t attempts;
   clock_time_t last_dis_time;
+  nac_state_t last_state;
+
+  /* 🔥 NUEVO */
+  uint8_t dis_spam_count;
+  clock_time_t last_dis_seen;
+
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
@@ -141,8 +151,10 @@ nac_confirm_connection(const linkaddr_t *lladdr)
 }
 
 /*---------------------------------------------------------------------------*/
+
+/*---------------------------------------------------------------------------*/
 bool
-border_router_on_dis(const uip_ipaddr_t *src)
+nac_validate_dis_input(const uip_ipaddr_t *src)
 {
   uint8_t mac[8];
   nac_entry_t *e;
@@ -156,12 +168,22 @@ border_router_on_dis(const uip_ipaddr_t *src)
 
   clock_time_t now = clock_time();
 
-  if(e->last_dis_time &&
-     (now - e->last_dis_time) < CLOCK_SECOND * 2) {
+  /* 🔥 SOLUCIÓN 1: rate limit fuerte DIS */
+  if(e->last_dis_seen &&
+     (now - e->last_dis_seen) < CLOCK_SECOND * DIS_RATE_LIMIT_SEC) {
+
+    e->dis_spam_count++;
+
+    /* 🔥 silencio progresivo */
+    if(e->dis_spam_count > DIS_SILENCE_AFTER) {
+      return false; // ni log ni procesar
+    }
+
     return false;
   }
 
-  e->last_dis_time = now;
+  e->last_dis_seen = now;
+  e->dis_spam_count = 0;
 
   if(e->state == NAC_BANNED) return false;
   if(e->state == NAC_OPERATIVE) return true;
@@ -196,16 +218,13 @@ border_router_on_dis(const uip_ipaddr_t *src)
 
 /*---------------------------------------------------------------------------*/
 bool
-nac_validate_dao(const uip_ipaddr_t *prefix)
+nac_validate_dao_input(const uip_ipaddr_t *prefix)
 {
   uint8_t mac[8];
-  nac_entry_t *e;
-
-  if(!prefix) return false;
 
   if(!nac_get_mac_from_ip(prefix, mac)) return false;
 
-  e = get_entry(mac);
+  nac_entry_t *e = get_entry(mac);
   if(!e) return false;
 
   if(e->state == NAC_BANNED) return false;
@@ -216,8 +235,10 @@ nac_validate_dao(const uip_ipaddr_t *prefix)
     return false;
   }
 
-  nac_confirm_connection((linkaddr_t *)mac);
+  e->state = NAC_OPERATIVE;
 
+  /* ÚNICO punto de log del evento */
   log_nac_json(mac, 5);
+
   return true;
 }
