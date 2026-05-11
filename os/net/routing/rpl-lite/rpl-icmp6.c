@@ -23,8 +23,7 @@ extern bool nac_validate_dis_input(const uip_ipaddr_t *src);
 extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix);
 extern bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
 extern void nac_handle_security_alert(const uint8_t *mac);
-/* Definición del código de mensaje (debalert(const uint8_t *mac);
-extern e coincidir con el del nodo) */
+
 #define ICMP6_NAC_ALERT 150 // O el número que hayas asignado
 
 /* Prototipo del handler */
@@ -688,7 +687,6 @@ rpl_icmp6_dao_output(uint8_t lifetime)
   LOG_INFO_6ADDR(parent_ipaddr);
   LOG_INFO_("\n");
 
-  
   /* Send DAO to root (IPv6 address is DAG ID) */
   uip_icmp6_send(&curr_instance.dag.dag_id, ICMP6_RPL, RPL_CODE_DAO, pos);
 }
@@ -766,17 +764,19 @@ nac_alert_input(void)
 {
   uint8_t mac[8];
   
-  /* Extraemos la identidad del nodo de la cabecera IP (Seguro contra Nodo 0000) */
-  if(nac_get_mac_from_ip(&UIP_IP_BUF->srcipaddr, mac)) {
-    
-    /* Delegamos al motor NAC para poner st:4 y enviar JSON */
-    nac_handle_security_alert(mac);
-
-    LOG_WARN("NAC: Alerta 150 recibida de ");
-    LOG_WARN_6ADDR(&UIP_IP_BUF->srcipaddr);
-    LOG_WARN_("\n");
+  /* 1. Extraer la MAC directamente de la IP de origen del paquete */
+  /* Esto garantiza que la MAC sea real y coincida con el formato de la whitelist */
+  if(!nac_get_mac_from_ip(&UIP_IP_BUF->srcipaddr, mac)) {
+    LOG_ERR("NAC: Error al derivar MAC desde la IP de la alerta\n");
+    goto discard;
   }
 
+  /* 2. Llamada al motor NAC (que ahora validará contra la whitelist primero) */
+  nac_handle_security_alert(mac);
+
+
+discard:
+  /* 4. Liberar buffer */
   uipbuf_clear();
 }
 

@@ -241,15 +241,6 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
   if(!e) return false;
 
   if(e->state == NAC_BANNED) return false;
-  
-  /* Token inválido reportado previamente */
-  if(e->token_failed) {
-
-    LOG_WARN("NAC: Nodo %02x%02x bloqueado por token invalido.\n",
-            mac[6], mac[7]);
-
-    return false;
-  }
 
   if(!mac_en_whitelist(mac)) {
     e->state = NAC_BANNED;
@@ -278,7 +269,7 @@ void nac_handle_security_alert(const uint8_t *mac) {
       e->state = 4;
       e->last_state = 4; // Marcamos que el último estado enviado fue el 4
       log_nac_json(mac, 4);
-      printf("NAC: ALERTA VALIDADA. Nodo %02x%02x en st=4.\n", mac[6], mac[7]);
+      printf("NAC: Alerta token inválido. Nodo no se procesa. \n");
     }
   }
 }
