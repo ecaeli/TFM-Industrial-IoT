@@ -5,6 +5,10 @@
 #include <string.h>
 #include <stdio.h>
 
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
 #define LOG_MODULE "NAC"
 #define LOG_LEVEL LOG_LEVEL_INFO
 
@@ -12,9 +16,11 @@
 #define MAX_TRACKED   20
 #define MAX_ATTEMPTS  3
 
-/* 🔥 NUEVO: anti-spam DIS */
 #define DIS_RATE_LIMIT_SEC 10
 #define DIS_SILENCE_AFTER  5
+
+/* --- CONFIGURACIÓN UDP --- */
+#define UDP_PORT 5678
 
 /*---------------------------------------------------------------------------*/
 /* Estado interno */
@@ -31,10 +37,8 @@ typedef struct {
 } nac_entry_t;
 
 static nac_entry_t tracked_nodes[MAX_TRACKED];
-
 static uint8_t whitelist_ram[MAX_WHITELIST][8];
 static int nodes_count = 0;
-
 bool need_reload = false;
 
 /*---------------------------------------------------------------------------*/
@@ -43,13 +47,59 @@ bool need_reload = false;
 void
 log_nac_json(const uint8_t *mac, int st)
 {
-  printf("NAC_JSON: {\"mac\":\"%02x%02x%02x%02x%02x%02x%02x%02x\",\"st\":%d}\n",
+  char buf[64];
+
+  int len = snprintf(buf, sizeof(buf),
+    "{\"m\":\"%02x%02x%02x%02x%02x%02x%02x%02x\",\"s\":%d}",
     mac[0], mac[1], mac[2], mac[3],
     mac[4], mac[5], mac[6], mac[7],
     st);
-  fflush(stdout);
-}
 
+  if(len <= 0 || len >= sizeof(buf)) {
+    LOG_ERR("NAC: Error construyendo JSON UDP\n");
+    return;
+  }
+
+  /* --- LOG DEBUG --- */
+  LOG_INFO("NAC: Enviando estado %d para nodo %02x%02x por UDP: %s\n",
+           st, mac[6], mac[7], buf);
+
+  /* --- SOCKET UDP IPv6 --- */
+  int sockfd = socket(AF_INET6, SOCK_DGRAM, 0);
+
+  if(sockfd < 0) {
+    LOG_ERR("NAC: Error creando socket UDP\n");
+    return;
+  }
+
+  struct sockaddr_in6 dest_addr;
+
+  memset(&dest_addr, 0, sizeof(dest_addr));
+
+  dest_addr.sin6_family = AF_INET6;
+  dest_addr.sin6_port = htons(UDP_PORT);
+
+  /* localhost IPv6 ::1 */
+  if(inet_pton(AF_INET6, "::1", &dest_addr.sin6_addr) != 1) {
+    close(sockfd);
+    return;
+  }
+
+  int sent = sendto(sockfd,
+                    buf,
+                    len,
+                    0,
+                    (struct sockaddr *)&dest_addr,
+                    sizeof(dest_addr));
+
+  if(sent < 0) {
+    LOG_ERR("NAC: Error enviando UDP\n");
+  } else {
+    LOG_INFO("NAC: UDP enviado correctamente (%d bytes)\n", sent);
+  }
+
+  close(sockfd);
+}
 /*---------------------------------------------------------------------------*/
 bool
 mac_en_whitelist(const uint8_t *mac)
@@ -184,7 +234,7 @@ nac_validate_dis_input(const uip_ipaddr_t *src)
     e->dis_spam_count++;
 
     if(e->dis_spam_count > DIS_SILENCE_AFTER) {
-      return false; // ni log ni procesar
+      return false; 
     }
 
     return false;

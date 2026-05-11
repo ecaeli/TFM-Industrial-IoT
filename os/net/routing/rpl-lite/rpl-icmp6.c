@@ -462,7 +462,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
   buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
   // Aquí calcularemos el HMAC real más adelante
-  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x09}; //cambio para pruebas
+  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11};
   memcpy(&buffer[pos], token, 8);
   pos += 8;
   //--- FIN INSERCIÓN TOKEN --- 

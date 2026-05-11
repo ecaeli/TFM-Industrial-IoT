@@ -5,6 +5,7 @@ CONTIKI = ../..
 
 # Módulos necesarios
 MODULES += os/net/app-layer/coap
+MODULES += os/net/ipv6/simple-udp
 PROJECT_SOURCEFILES += nac.c
 # Include RPL BR module
 include $(CONTIKI)/Makefile.dir-variables
