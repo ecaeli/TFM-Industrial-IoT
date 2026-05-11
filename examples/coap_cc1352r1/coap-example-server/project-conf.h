@@ -16,7 +16,7 @@
 /* Obligatorio 0 para funcionar con el BR "native" de la Raspberry */
 #undef RPL_CONF_WITH_STORING
 #define RPL_CONF_WITH_STORING 0
-//#define RPL_VALIDATE_DIO_FUNC my_security_validate_dio
+#define RPL_VALIDATE_DIO_FUNC my_security_validate_dio
 
 /* ================== MAC / RDC ================== */
 #undef NETSTACK_CONF_MAC

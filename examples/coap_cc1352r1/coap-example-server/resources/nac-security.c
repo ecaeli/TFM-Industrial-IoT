@@ -9,6 +9,28 @@
 
 #define RPL_OPTION_NAC_TOKEN 0x1E
 
+static void
+nac_send_alert(uint8_t reason)
+{
+  uip_ipaddr_t dest;
+  uip_create_linklocal_allnodes_mcast(&dest);
+
+  uint8_t buffer[9]; /* 8 mac + 1 reason */
+
+  memcpy(buffer, linkaddr_node_addr.u8, 8);
+  buffer[8] = reason;
+
+  memcpy(uip_appdata, buffer, sizeof(buffer));
+
+  uip_icmp6_send(&dest,
+                 ICMP6_NAC_ALERT,
+                 0,
+                 sizeof(buffer));
+
+  LOG_WARN("NAC: Alert enviada (reason=%u)\n", reason);
+}
+
+
 int my_security_validate_dio(rpl_dio_t *dio) {
   const uint8_t llave_maestra[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11};
   
@@ -20,7 +42,7 @@ int my_security_validate_dio(rpl_dio_t *dio) {
   int payload_len = uip_len - UIP_IPH_LEN;
 
   if(payload_len <= 0) {
-    return 0;
+    return NAC_FAIL;
   }
 
   /* Buscamos el Type 0x1E y Length 0x08 */
@@ -33,8 +55,10 @@ int my_security_validate_dio(rpl_dio_t *dio) {
           LOG_INFO("NAC: Token VALIDADO [OK].\n");
           return 1;
         } else {
-          LOG_ERR("NAC: Token INVALIDO.\n");
-          return 0;
+              /* TOKEN INCORRECTO -> ESTADO 4 */
+          LOG_ERR("NAC: Token INVALIDO\n");
+          nac_send_alert(NAC_REASON_TOKEN_FAIL);
+          return NAC_BAD_TOKEN;
         }
       }
     }

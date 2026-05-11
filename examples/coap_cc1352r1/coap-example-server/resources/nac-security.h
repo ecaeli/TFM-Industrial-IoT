@@ -1,13 +1,19 @@
 #ifndef NAC_SECURITY_H_
 #define NAC_SECURITY_H_
 
-/* Incluimos rpl.h para que reconozca la estructura rpl_dio_t */
 #include "net/routing/rpl-lite/rpl.h"
 
+#define ICMP6_NAC_ALERT 150
+#define NAC_REASON_TOKEN_FAIL 4
+
+/* Estados de retorno internos (opcionales pero útiles) */
+#define NAC_OK         1
+#define NAC_FAIL       0
+#define NAC_BAD_TOKEN  2
+
 /**
- * @brief Valida el token de seguridad NAC dentro de un mensaje DIO.
- * @param dio Puntero a la estructura del DIO ya parseada por el sistema.
- * @return 1 si el token es correcto, 0 si es incorrecto o no existe.
+ * Valida el token NAC dentro de un DIO.
+ * @return 1 OK, 0 FAIL, 2 TOKEN INVALIDO
  */
 int my_security_validate_dio(rpl_dio_t *dio);
 
