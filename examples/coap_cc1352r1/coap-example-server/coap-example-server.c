@@ -1,9 +1,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "contiki.h"
 #include "coap-engine.h"
+#include "sys/log.h"
+#define LOG_MODULE "App"
+#define LOG_LEVEL LOG_LEVEL_APP
+
 
 /* Button */
 #if PLATFORM_SUPPORTS_BUTTON_HAL
@@ -27,10 +30,8 @@ extern const struct sensors_sensor hdc_1000_sensor;
 #define temperature_sensor hdc_1000_sensor
 #endif
 
-/* Log configuration */
-#include "sys/log.h"
-#define LOG_MODULE "App"
-#define LOG_LEVEL LOG_LEVEL_APP
+/* FUnciones auxiliares de temperature */
+extern void temperature_update_from_app(int temp);
 
 /*
  * Resources to be activated need to be imported through the extern keyword.
@@ -57,6 +58,7 @@ extern coap_resource_t res_light;
 #if PLATFORM_HAS_BATTERY
 extern coap_resource_t res_battery;
 #endif
+
 
 #if PLATFORM_HAS_TEMPERATURE
 extern coap_resource_t res_temperature;
@@ -125,30 +127,24 @@ PROCESS_THREAD(er_example_server, ev, data)
     //--- GESTIÓN DEL TEMPORIZADOR: Refresco del sensor 
     if(ev == PROCESS_EVENT_TIMER && data == &et) {
       #if PLATFORM_HAS_TEMPERATURE
+      
         // Obligamos al hardware a realizar una conversión I2C
         SENSORS_ACTIVATE(temperature_sensor);
-        hdc_1000_sensor.value(0); 
-        //LOG_INFO("Refresco de sensor HDC1000 ejecutado\n");
+        static struct etimer wt;
+        etimer_set(&wt, CLOCK_SECOND / 10); // 100ms de espera
+        PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&wt));
+
+        int temp = hdc_1000_sensor.value(0);
+        
+        // Enviamos a la lógica de umbral
+        temperature_update_from_app(temp);
+        
+        // Desactivamos para ahorrar batería
+        SENSORS_DEACTIVATE(hdc_1000_sensor);
       #endif
-      
       // Reinicia el temporizador para que vuelva a dispararse en 5 seg
       etimer_reset(&et);
     }
-
-    /* --- GESTIÓN DE EVENTOS DE BOTÓN --- */
-#if PLATFORM_HAS_BUTTON
-#if PLATFORM_SUPPORTS_BUTTON_HAL
-    if(ev == button_hal_release_event) {
-#else
-    if(ev == sensors_event && data == &button_sensor) {
-#endif
-      LOG_INFO("******* BUTTON PRESSED *******\n");
-      res_event.trigger();
-      res_separate.resume();
-    }
-#endif /* PLATFORM_HAS_BUTTON */
-
-  } /* Fin del while(1) */
-
+  }
   PROCESS_END();
 }

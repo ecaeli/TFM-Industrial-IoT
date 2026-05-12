@@ -3,122 +3,129 @@
 #if PLATFORM_HAS_TEMPERATURE
 
 #include <limits.h>
-#include <stdlib.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
 #include "coap-engine.h"
+#include "coap-callback-api.h"
 #include "arch/dev/sensor/hdc1000-sensor.h"
-#include "dev/leds.h"
+#include "sys/log.h"
 
-/* --- Variables QoS --- */
-static uint32_t sequence_counter = 0;
-/* --------------------- */
+#define LOG_MODULE "TEMP"
+#define LOG_LEVEL LOG_LEVEL_APP
 
-static void res_get_handler(coap_message_t *request, coap_message_t *response,
-                            uint8_t *buffer, uint16_t preferred_size,
-                            int32_t *offset);
+/* =========================
+   UMBRAL 0.5°C = 50 centésimas
+========================= */
+#define TEMP_THRESHOLD 50
 
-static void res_periodic_handler(void);
+/* =========================
+   ESTADO GLOBAL DEL RECURSO
+========================= */
+static int cached_temp = INT_MIN;
+static int last_sent_temp = INT_MIN;
+static uint32_t seq = 0;
 
-#define MAX_AGE      60
-#define INTERVAL_MIN 5
-#define INTERVAL_MAX (MAX_AGE - 1)
-#define CHANGE       1
+/* =========================
+   BORDER ROUTER
+========================= */
+static coap_endpoint_t server_ep;
+static coap_callback_request_state_t request_state;
 
-static int32_t interval_counter = INTERVAL_MIN;
-static int temperature_old = INT_MIN;
+static void init_endpoint(void)
+{
+  const char *br_url = "coap://[bbbb::1]:5683"; 
+  coap_endpoint_parse(br_url, strlen(br_url), &server_ep);
+}
 
-PERIODIC_RESOURCE(res_temperature,
-         "title=\"Temperature\";rt=\"Temperature\";obs",
+/* =========================
+   ENVIAR COAP POST
+========================= */
+static void send_to_br(int temp)
+{
+  static coap_message_t request[1];
+  static char payload[64];
+
+  snprintf(payload, sizeof(payload),
+           "{\"seq\":%lu,\"temp\":%d.%02d}",
+           (unsigned long)seq,
+           temp / 100,
+           abs(temp % 100));
+
+  coap_init_message(request, COAP_TYPE_NON, COAP_POST, 0);
+  coap_set_header_uri_path(request, "temp");
+  coap_set_payload(request, payload, strlen(payload));
+
+  coap_send_request(&request_state,
+                    &server_ep,
+                    request,
+                    NULL);
+}
+
+/* =========================
+   FUNCIÓN LLAMADA DESDE APP
+========================= */
+void temperature_update_from_app(int temp)
+{
+  if(temp == -1) return; 
+
+  if(server_ep.port == 0) init_endpoint();
+
+  cached_temp = temp;
+
+  /* primera lectura */
+  if(last_sent_temp == INT_MIN) {
+    last_sent_temp = temp;
+    seq++;
+    send_to_br(temp);
+    return;
+  }
+
+  int diff = abs(temp - last_sent_temp);
+
+  /* SOLO si cambia ≥ 0.5°C */
+  if(diff >= TEMP_THRESHOLD) {
+    LOG_INFO("Umbral superado (%d). Enviando POST...\n", diff);
+    last_sent_temp = temp;
+    seq++;
+    send_to_br(temp);
+  }
+}
+
+/* =========================
+   GET COAP (Node-RED / debug)
+========================= */
+static void res_get_handler(coap_message_t *request,
+                            coap_message_t *response,
+                            uint8_t *buffer,
+                            uint16_t preferred_size,
+                            int32_t *offset)
+{
+  if(cached_temp == INT_MIN) {
+    coap_set_status_code(response, SERVICE_UNAVAILABLE_5_03);
+    return;
+  }
+
+  coap_set_header_content_format(response, TEXT_PLAIN);
+
+  int len = snprintf((char *)buffer, preferred_size,
+                     "%lu,%d.%02d",
+                     (unsigned long)seq,
+                     cached_temp / 100,
+                     abs(cached_temp % 100));
+
+  coap_set_payload(response, buffer, len);
+}
+
+/* =========================
+   RECURSO COAP
+========================= */
+RESOURCE(res_temperature,
+         "title=\"Temperature\";rt=\"temp\"",
          res_get_handler,
          NULL,
          NULL,
-         NULL,
-         5000,
-         res_periodic_handler);
+         NULL);
 
-/* ------------------------------ */
-
-static void
-res_get_handler(coap_message_t *request, coap_message_t *response,
-                uint8_t *buffer, uint16_t preferred_size,
-                int32_t *offset)
-{
-  /* 1. Incremento seguro del contador */
-  if(sequence_counter == UINT32_MAX) {
-    sequence_counter = 0;
-  } else {
-    sequence_counter++;
-  }
-
-  /* 2. Leer temperatura */
-  int temperature = hdc_1000_sensor.value(0);
-
-  /* 3. Leer formato solicitado */
-  unsigned int accept = TEXT_PLAIN;
-  coap_get_header_accept(request, &accept);
-
-  /* --- TEXTO PLANO (ULTRA LIGERO) --- */
-  if(accept == TEXT_PLAIN || accept == 0) {
-
-    coap_set_header_content_format(response, TEXT_PLAIN);
-
-    /* Formato: seq,temp,timestamp */
-    int len = snprintf((char *)buffer, preferred_size,
-            "%lu,%d.%02d",
-            (unsigned long)sequence_counter,
-            (temperature / 100),
-            (temperature % 100));
-
-    coap_set_payload(response, buffer, len);
-  }
-
-  /* --- JSON (CLIENTES GENÉRICOS) --- */
-  else if(accept == APPLICATION_JSON) {
-
-    coap_set_header_content_format(response, APPLICATION_JSON);
-
-    int len = snprintf((char *)buffer, preferred_size,
-             "{\"seq\":%lu,\"temp\":%d.%02d}",
-             (unsigned long)sequence_counter,
-             (temperature / 100),
-             (temperature % 100));
-
-    coap_set_payload(response, buffer, len);
-  }
-
-  /* --- FORMATO NO SOPORTADO --- */
-  else {
-    coap_set_status_code(response, NOT_ACCEPTABLE_4_06);
-    const char *msg = "Supported: text/plain, application/json";
-    coap_set_payload(response, msg, strlen(msg));
-  }
-
-  coap_set_header_max_age(response, MAX_AGE);
-
-  /* Debug opcional (desactivado)
-  printf("CoAP -> Seq:%lu Temp:%d TS:%lu\n",
-         (unsigned long)sequence_counter,
-         temperature,
-         (unsigned long)timestamp_ms);
-  */
-}
-
-
-static void
-res_periodic_handler()
-{
-  int temperature = hdc_1000_sensor.value(0);
-  ++interval_counter;
-
-  if((abs(temperature - temperature_old) >= CHANGE && interval_counter >= INTERVAL_MIN) || 
-     interval_counter >= INTERVAL_MAX) {
-     interval_counter = 0;
-     temperature_old = temperature;
-    
-    /* Esto disparará automáticamente res_get_handler y aumentará el seq */
-    coap_notify_observers(&res_temperature);
-  }
-}
-
-#endif /* PLATFORM_HAS_TEMPERATURE */
+#endif
