@@ -31,7 +31,7 @@ extern const struct sensors_sensor hdc_1000_sensor;
 #endif
 
 /* FUnciones auxiliares de temperature */
-extern void temperature_update_from_app(int temp);
+extern void temperature_update_from_app(int temp, int hum);
 
 /*
  * Resources to be activated need to be imported through the extern keyword.
@@ -134,10 +134,10 @@ PROCESS_THREAD(er_example_server, ev, data)
         etimer_set(&wt, CLOCK_SECOND / 10); // 100ms de espera
         PROCESS_WAIT_EVENT_UNTIL(etimer_expired(&wt));
 
-        int temp = hdc_1000_sensor.value(0);
-        
-        // Enviamos a la lógica de umbral
-        temperature_update_from_app(temp);
+        int temp = hdc_1000_sensor.value(HDC1000_SENSOR_TYPE_TEMP);
+        int hum  = hdc_1000_sensor.value(HDC1000_SENSOR_TYPE_HUM);
+
+        temperature_update_from_app(temp, hum);
         
         // Desactivamos para ahorrar batería
         SENSORS_DEACTIVATE(hdc_1000_sensor);
