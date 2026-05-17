@@ -6,7 +6,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "coap-engine.h"
 #include "coap-callback-api.h"
 #include "arch/dev/sensor/hdc1000-sensor.h"
@@ -41,10 +40,11 @@ static uint32_t seq = 0;
 ========================= */
 static coap_endpoint_t server_ep;
 static coap_callback_request_state_t request_state;
+static uint8_t ep_initialized = 0;
 
 static void init_endpoint(void)
 {
-  const char *br_url = "coap://[bbbb::1]:5683"; 
+  const char *br_url = "coaps://[bbbb::1]:5684"; 
   coap_endpoint_parse(br_url, strlen(br_url), &server_ep);
 }
 
@@ -68,6 +68,7 @@ static void send_to_br(int temp, int hum)
   coap_set_header_uri_path(request, "temp");
   coap_set_payload(request, payload, strlen(payload));
 
+  LOG_INFO("Sending CoAP over DTLS to BR\n");
   coap_send_request(&request_state,
                     &server_ep,
                     request,
@@ -77,11 +78,16 @@ static void send_to_br(int temp, int hum)
 /* =========================
    FUNCIÓN LLAMADA DESDE APP
 ========================= */
+
 void temperature_update_from_app(int temp, int hum)
 {
+
   if(temp == -1) return;
 
-  if(server_ep.port == 0) init_endpoint();
+  if(!ep_initialized) {
+  init_endpoint();
+  ep_initialized = 1;
+   }
 
   /* guardar valores actuales */
   cached_temp = temp;

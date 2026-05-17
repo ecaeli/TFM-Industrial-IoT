@@ -26,28 +26,40 @@
 #undef NETSTACK_CONF_RDC
 #define NETSTACK_CONF_RDC nullrdc_driver 
 
-/* ================== Network / CoAP ================== */
-/* Bajamos el buffer a 256. 1280 es mucho para la RAM del LPSTK y 
-   podría estar bloqueando el procesamiento de paquetes UDP */
-#undef UIP_CONF_BUFFER_SIZE
-#define UIP_CONF_BUFFER_SIZE 256
 
-/*  */
+/* ================== NETWORK ================== */
+#undef UIP_CONF_BUFFER_SIZE
+#define UIP_CONF_BUFFER_SIZE 1600
+
 #define UIP_CONF_UDP_CHECKSUMS 1
 
-#define COAP_OBSERVE_CLIENT 0
 
-/* ================== Hardware ================== */
+/* ================== COAP + DTLS ================== */
+#define WITH_DTLS 1
+
+#define CSPRNG_CONF_ENABLED 1
+
+#define MEM_LIB_CONF_INCLUDE "os/lib/heapmem.h"
+#define HEAPMEM_CONF_ARENA_SIZE 16384
+
+#define COAP_DTLS_CONF_ENABLED 1
+#define COAP_DTLS_CONF_WITH_SERVER 1
+#define COAP_DTLS_CONF_WITH_PSK 1
+
+#define COAP_DTLS_PSK_DEFAULT_IDENTITY "nodo_01"
+#define COAP_DTLS_PSK_DEFAULT_KEY "12345678"
+
+
+/* ================== HARDWARE ================== */
 #define PLATFORM_HAS_LEDS 1
-/* Prueba ahora con 1, si falla al compilar o al leer, vuelve a 0 */
-#define PLATFORM_HAS_TEMPERATURE 1 
+#define PLATFORM_HAS_TEMPERATURE 1
 
 /* ================== LOGS ================== */
 #define LOG_CONF_LEVEL_RPL    LOG_LEVEL_INFO
 #define LOG_CONF_LEVEL_TCPIP  LOG_LEVEL_INFO
 #define LOG_CONF_LEVEL_COAP   LOG_LEVEL_INFO
 #define LOG_LEVEL_APP         LOG_LEVEL_INFO
-#define LOG_CONF_LEVEL_MAIN    LOG_LEVEL_INFO
-#define LOG_CONF_MAX_LEVEL     LOG_LEVEL_INFO
+#define LOG_CONF_LEVEL_MAIN   LOG_LEVEL_INFO
+#define LOG_CONF_MAX_LEVEL    LOG_LEVEL_INFO
 
 #endif /* PROJECT_CONF_H_ */

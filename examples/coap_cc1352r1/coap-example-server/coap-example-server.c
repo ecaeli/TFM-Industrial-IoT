@@ -1,12 +1,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
 #include "contiki.h"
 #include "coap-engine.h"
 #include "sys/log.h"
+#include "coap-keystore-simple.h"
+
 #define LOG_MODULE "App"
 #define LOG_LEVEL LOG_LEVEL_APP
-
 
 /* Button */
 #if PLATFORM_SUPPORTS_BUTTON_HAL
@@ -30,8 +32,9 @@ extern const struct sensors_sensor hdc_1000_sensor;
 #define temperature_sensor hdc_1000_sensor
 #endif
 
-/* FUnciones auxiliares de temperature */
+/* Funciones auxiliares de temperature */
 extern void temperature_update_from_app(int temp, int hum);
+
 
 /*
  * Resources to be activated need to be imported through the extern keyword.
@@ -70,7 +73,7 @@ AUTOSTART_PROCESSES(&er_example_server);
 PROCESS_THREAD(er_example_server, ev, data)
 {
   /* 1. Declaración de variables (siempre antes del BEGIN) */
-  static struct etimer et;
+  //static struct etimer et;
 
   PROCESS_BEGIN();
   /* 1. IDENTIFICACIÓN ÚNICA (Para saber que es el LPSTK) */
@@ -84,6 +87,7 @@ PROCESS_THREAD(er_example_server, ev, data)
 
   LOG_INFO("Starting Erbium Example Server\n");
   coap_engine_init();
+  coap_keystore_simple_init();
 
   /* 2. ACTIVACIÓN DE RECURSOS (Se hace una sola vez) */
   coap_activate_resource(&res_hello, "test/hello");
@@ -118,14 +122,14 @@ PROCESS_THREAD(er_example_server, ev, data)
 #endif
 
   /* 3. INICIO DEL TEMPORIZADOR DE REFRESCADO (5 segundos) */
-  etimer_set(&et, CLOCK_SECOND * 5);
+  //etimer_set(&et, CLOCK_SECOND * 5);
 
   /* 4. UN SOLO BUCLE PRINCIPAL */
   while(1) {
     PROCESS_WAIT_EVENT();
 
     //--- GESTIÓN DEL TEMPORIZADOR: Refresco del sensor 
-    if(ev == PROCESS_EVENT_TIMER && data == &et) {
+    /*if(ev == PROCESS_EVENT_TIMER && data == &et) {
       #if PLATFORM_HAS_TEMPERATURE
       
         // Obligamos al hardware a realizar una conversión I2C
@@ -144,7 +148,7 @@ PROCESS_THREAD(er_example_server, ev, data)
       #endif
       // Reinicia el temporizador para que vuelva a dispararse en 5 seg
       etimer_reset(&et);
-    }
+    }*/
   }
   PROCESS_END();
 }
