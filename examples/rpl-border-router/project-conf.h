@@ -4,13 +4,14 @@
 #undef IEEE802154_CONF_PANID
 #define IEEE802154_CONF_PANID             0x81a5
 
-/* Desactivamos el modo seguro nativo para evitar fragmentación y errores de MTU */
-#undef RPL_CONF_WITH_SECURITY
-#define RPL_CONF_WITH_SECURITY            0
+/* ================== LLSEC IEEE 802.15.4 ================== */
+
+#undef NETSTACK_CONF_LLSEC
+#define NETSTACK_CONF_LLSEC nullsec_driver
+
+#define LLSEC802154_CONF_ENABLED 0
 
 /* ================== CoAP ================== */
-#define COAP_SERVER_PORT 5683
-#define COAP_SERVER_CONF_ENABLED       1
 
 #ifdef CONTIKI_TARGET_SKY
 /* Save some RAM and ROM */
@@ -35,7 +36,7 @@
 /* Muchos generadores de paquetes en Linux (como nc) no calculan el checksum 
    correctamente para paquetes inyectados en TUN, y Contiki los tira. */
 #undef UIP_CONF_UDP_CHECKSUMS
-#define UIP_CONF_UDP_CHECKSUMS                1
+#define UIP_CONF_UDP_CHECKSUMS                0
 
 /* 2. Forzamos a que la pila UDP esté activa y acepte paquetes */
 #undef UIP_CONF_UDP
@@ -45,13 +46,20 @@
 #undef UIP_CONF_BUFFER_SIZE
 #define UIP_CONF_BUFFER_SIZE 1280
 
+/* Asegurar que la raíz conozca la ruta hacia el host bbbb::1 */
+#undef UIP_CONF_ROUTER
+#define UIP_CONF_ROUTER                 1
+
+/* Permitir que los paquetes hacia bbbb::1 se despachen directamente por el canal tun/slip */
+#define BORDER_ROUTER_CONF_LOCAL_ROUTES 1
+
 /* Verbosidad de los Logs */
 #undef LOG_CONF_LEVEL_RPL
 #define LOG_CONF_LEVEL_RPL                         LOG_LEVEL_DBG
 
-/*Específicamente para ver errores de paquetes descartados */
-//#undef LOG_CONF_LEVEL_6LOWPAN
-//#define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_DBG
+///*Específicamente para ver errores de paquetes descartados */
+#undef LOG_CONF_LEVEL_6LOWPAN
+#define LOG_CONF_LEVEL_6LOWPAN                     LOG_LEVEL_DBG
 
 /* Esto nos dirá si CoAP está rechazando el paquete por formato */
 #undef LOG_CONF_LEVEL_COAP
