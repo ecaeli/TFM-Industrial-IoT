@@ -16,22 +16,11 @@
 #define RPL_DIO_MOP_SHIFT                3
 #define RPL_DIO_MOP_MASK                 0x38
 #define RPL_DIO_PREFERENCE_MASK          0x07
-#define RPL_OPTION_NAC_TOKEN 0x1E  //Agregar token
 
 /* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
 extern bool nac_validate_dis_input(const uip_ipaddr_t *src);
 extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix);
 extern bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
-extern void nac_handle_security_alert(const uint8_t *mac);
-
-#define ICMP6_NAC_ALERT 150 // O el número que hayas asignado
-
-/* Prototipo del handler */
-static void nac_alert_input(void);
-
-/* Registro del handler de ICMPv6 */
-UIP_ICMP6_HANDLER(nac_alert_handler, ICMP6_NAC_ALERT, 0, nac_alert_input);
-
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
@@ -320,14 +309,6 @@ dio_input(void)
         /* 32-bit reserved at i + 12 */
         memcpy(&dio.prefix_info.prefix, &buffer[i + 16], 16);
         break;
-      case RPL_OPTION_NAC_TOKEN:
-        if(len != 10) {
-          LOG_WARN("dio_input: invalid NAC token len %u\n", len);
-          goto discard;
-        }
-        LOG_INFO("dio_input: NAC token recibido\n");
-        break;
-
       default:
         LOG_WARN("dio_input: unsupported suboption type in DIO: %u, discard\n", (unsigned)subopt_type);
         goto discard;
@@ -462,19 +443,7 @@ rpl_icmp6_dio_output(uip_ipaddr_t *uc_addr)
          (unsigned)curr_instance.dag.rank);
   LOG_INFO_6ADDR(addr);
   LOG_INFO_("\n");
-
-  // --- INICIO INSERCIÓN TOKEN ---
-  /* Se utiliza para decirle a los nodos que el border router es seguro
-  después de escuchar su DIS */
-  buffer[pos++] = RPL_OPTION_NAC_TOKEN; // Tipo
-  buffer[pos++] = 8;                    // Longitud (8 bytes de token)
   
-  // Aquí calcularemos el HMAC real más adelante
-  uint8_t token[8] = {0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF, 0x00, 0x11};
-  memcpy(&buffer[pos], token, 8);
-  pos += 8;
-  //--- FIN INSERCIÓN TOKEN --- 
-
   uip_icmp6_send(addr, ICMP6_RPL, RPL_CODE_DIO, pos);
 }
 /*---------------------------------------------------------------------------*/
@@ -597,7 +566,7 @@ dao_input(void)
   /* Se implementa para que los nodos que intentan conectarse
   * por multihop también sean analizados ANTES de procesar el DAO
   */
-  if(dao.lifetime > 0) {
+  /*if(dao.lifetime > 0) {
 
     if(!nac_validate_dao_input(&dao.prefix)) {
 
@@ -611,7 +580,7 @@ dao_input(void)
 
       goto discard;
     }
-  }
+  }*/
   //--- Fin validación DAO ---
 
   rpl_process_dao(&from, &dao);
@@ -760,34 +729,10 @@ rpl_icmp6_init()
   uip_icmp6_register_input_handler(&dis_handler);
   uip_icmp6_register_input_handler(&dio_handler);
   uip_icmp6_register_input_handler(&dao_handler);
-
-  uip_icmp6_register_input_handler(&nac_alert_handler);
 #if RPL_WITH_DAO_ACK
   uip_icmp6_register_input_handler(&dao_ack_handler);
 #endif /* RPL_WITH_DAO_ACK */
 }
-
-static void
-nac_alert_input(void)
-{
-  uint8_t mac[8];
-  
-  /* 1. Extraer la MAC directamente de la IP de origen del paquete */
-  /* Esto garantiza que la MAC sea real y coincida con el formato de la whitelist */
-  if(!nac_get_mac_from_ip(&UIP_IP_BUF->srcipaddr, mac)) {
-    LOG_ERR("NAC: Error al derivar MAC desde la IP de la alerta\n");
-    goto discard;
-  }
-
-  /* 2. Llamada al motor NAC (que ahora validará contra la whitelist primero) */
-  nac_handle_security_alert(mac);
-
-
-discard:
-  /* 4. Liberar buffer */
-  uipbuf_clear();
-}
-
 /*---------------------------------------------------------------------------*/
 
 /** @}*/
