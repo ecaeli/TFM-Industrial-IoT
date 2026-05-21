@@ -320,6 +320,14 @@ dio_input(void)
         /* 32-bit reserved at i + 12 */
         memcpy(&dio.prefix_info.prefix, &buffer[i + 16], 16);
         break;
+      case RPL_OPTION_NAC_TOKEN:
+        if(len != 10) {
+          LOG_WARN("dio_input: invalid NAC token len %u\n", len);
+          goto discard;
+        }
+        LOG_INFO("dio_input: NAC token recibido\n");
+        break;
+
       default:
         LOG_WARN("dio_input: unsupported suboption type in DIO: %u, discard\n", (unsigned)subopt_type);
         goto discard;
