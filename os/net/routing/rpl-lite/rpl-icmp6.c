@@ -566,21 +566,14 @@ dao_input(void)
   /* Se implementa para que los nodos que intentan conectarse
   * por multihop también sean analizados ANTES de procesar el DAO
   */
-  /*if(dao.lifetime > 0) {
+  if(dao.lifetime > 0) {
 
     if(!nac_validate_dao_input(&dao.prefix)) {
 
       LOG_ERR("NAC: Acceso denegado. Intruso bloqueado.\n");
-
-      rpl_icmp6_dao_ack_output(
-        &from,
-        dao.sequence,
-        RPL_DAO_ACK_UNABLE_TO_ACCEPT
-      );
-
       goto discard;
     }
-  }*/
+  }
   //--- Fin validación DAO ---
 
   rpl_process_dao(&from, &dao);

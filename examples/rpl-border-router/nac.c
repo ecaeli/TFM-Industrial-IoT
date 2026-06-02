@@ -304,6 +304,7 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
     log_nac_json(mac, 5);
   }
 
+  need_reload = true;
   return true;
 }
 
