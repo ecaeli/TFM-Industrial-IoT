@@ -307,20 +307,3 @@ nac_validate_dao_input(const uip_ipaddr_t *prefix)
   need_reload = true;
   return true;
 }
-
-void nac_handle_security_alert(const uint8_t *mac) {
-  if(!mac_en_whitelist(mac)) return;
-
-  nac_entry_t *e = get_entry(mac);
-  
-  if(e != NULL) {
-    /* Si el estado cambia a fallido, notificamos una sola vez */
-    if(!e->token_failed) {
-      e->token_failed = true;
-      e->state = 4;
-      e->last_state = 4; // Marcamos que el último estado enviado fue el 4
-      log_nac_json(mac, 4);
-      printf("NAC: Alerta token inválido. Nodo no se procesa. \n");
-    }
-  }
-}

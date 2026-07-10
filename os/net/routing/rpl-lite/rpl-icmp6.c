@@ -20,7 +20,7 @@
 /* ----Llamar a funciones auxiliares para implementar seguridad NAC ------  */
 extern bool nac_validate_dis_input(const uip_ipaddr_t *src);
 extern bool nac_validate_dao_input(const uip_ipaddr_t *prefix);
-extern bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
+//extern bool nac_get_mac_from_ip(const uip_ipaddr_t *ip, uint8_t *mac);
 /*---------------------------------------------------------------------------*/
 static void dis_input(void);
 static void dio_input(void);
